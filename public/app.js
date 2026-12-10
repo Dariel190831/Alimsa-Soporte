@@ -25,7 +25,7 @@ let D=null, tab=null, preEq=null, noLeidas=0, ver=null;
 let filtro={estado:'abiertos',prio:'todas'}, filtroLog='todas', filtroBit='', filtroHz='todos';
 
 const TABS = {
-  asistente:[['casos','Bandeja de casos'],['reportar','Reportar falla'],['inventario','Inventario'],['reportes','Reportes'],['auto','Automatizaciones'],['panel','Panel'],['auditoria','Auditoría'],['usuarios','Usuarios']],
+  asistente:[['casos','Bandeja de casos'],['reportar','Reportar falla'],['inventario','Inventario'],['reportes','Reportes'],['auto','Automatizaciones'],['panel','Panel'],['auditoria','Auditoría']],
   gerente:[['panel','Panel'],['casos','Casos'],['reportes','Reportes'],['auditoria','Auditoría'],['bitacora','Bitácora'],['auto','Automatizaciones'],['inventario','Inventario'],['usuarios','Usuarios']],
   auditor:[['auditoria','Auditoría'],['panel','Panel'],['bitacora','Bitácora'],['casos','Casos'],['reportes','Reportes'],['inventario','Inventario'],['auto','Automatizaciones'],['usuarios','Usuarios']],
   personal:[['reportar','Reportar falla'],['mis','Mis reportes']],
@@ -235,7 +235,7 @@ function pasosGuia(){
   };
   const orden={
     personal:['bienvenida','reportar','mis','campana','cuenta','fin'],
-    asistente:['bienvenida','casosAsis','reportarAdm','inventario','comoEquipo','reportes','auto','usuarios','comoUsuario','campana','cuenta','fin'],
+    asistente:['bienvenida','casosAsis','reportarAdm','inventario','comoEquipo','reportes','auto','campana','cuenta','fin'],
     gerente:['bienvenida','panel','casosVer','reportes','auditoria','comoHallazgo','bitacora','auto','usuarios','comoUsuario','campana','cuenta','fin'],
     auditor:['bienvenida','auditoria','comoHallazgo','panel','bitacora','casosVer','reportes','inventario','comoEquipo','usuarios','comoUsuario','campana','cuenta','fin'],
     proveedor:['bienvenida','asignados','avisos','campana','cuenta','fin']
@@ -617,7 +617,16 @@ function vReportar(v){
 
 // ---------- Inventario ----------
 const CAT=window.AlimsaCat;
-let filtroInv='todas', buscaInv='';
+let filtroInv='todas', buscaInv='', filtroVeh='';
+const VEH_CLS={'En uso':'s-resuelto','En taller':'s-orden','Fuera de servicio':'s-anulado'};
+const estVeh=e=>(e.ficha||{}).estado_v||'';
+const vehPillE=e=>{const x=estVeh(e); return x?`<span class="pill ${VEH_CLS[x]}">${esc(x)}</span>`:'<span class="pill s-cerrado">Sin estado</span>';};
+// Cambia el estado de un vehículo (en uso / en taller / fuera de servicio) sin abrir el formulario completo
+function cambiarEstadoVeh(e,estado,extra){
+  const ficha={...(e.ficha||{}),estado_v:estado,...(extra||{})};
+  if(estado==='En uso'){ delete ficha.taller_v; }
+  return hacer(()=>api(`/api/equipos/${encodeURIComponent(e.id)}`,{method:'PUT',body:{...e,ficha}}));
+}
 const catDe=e=>CAT.cat(e.tipo);
 const obsDe=e=>CAT.observaciones(e,hoy());
 const fallasDe=id=>D.casos.filter(k=>k.equipo===id&&k.estado!=='Anulado');
@@ -630,6 +639,7 @@ function valorFicha(c,v){
 }
 function vInventario(v){
   const adm=ADMIN.includes(D.yo.rol);
+  if(filtroInv==='Vehículo') return vFlota(v,adm);
   const cats=CAT.CATEGORIAS.filter(c=>D.equipos.some(e=>e.tipo===c.id));
   if(filtroInv!=='todas'&&!cats.some(c=>c.id===filtroInv)) filtroInv='todas';
   const q=buscaInv.trim().toLowerCase();
@@ -647,6 +657,7 @@ function vInventario(v){
   <div class="chips" role="group" aria-label="Filtrar por categoría">
     <button type="button" class="chip ${filtroInv==='todas'?'on':''}" data-cat="todas">Todos <b>${D.equipos.length}</b></button>
     ${cats.map(c=>`<button type="button" class="chip ${filtroInv===c.id?'on':''}" data-cat="${esc(c.id)}"><span aria-hidden="true">${c.icono}</span> ${esc(c.nombre)} <b>${D.equipos.filter(e=>e.tipo===c.id).length}</b></button>`).join('')}
+    ${adm?`<button type="button" class="chip chip-add" id="chipAdd">＋ Agregar ${filtroInv==='todas'?'equipo':esc(CAT.cat(filtroInv).nombre.toLowerCase())}</button>`:''}
   </div>
   <div class="toolbar">${adm?'<button class="btn sm" id="nuevoEq" type="button">Agregar equipo</button><button class="btn sm ghost" id="etqTodas" type="button">Etiquetas QR</button>':''}
     <input id="buscaInv" type="search" placeholder="Buscar: código, marca, placa, serie…" value="${esc(buscaInv)}" aria-label="Buscar en el inventario" style="min-width:220px">
@@ -654,7 +665,7 @@ function vInventario(v){
   ${lista.length?`<div class="tablewrap"><table><thead><tr><th>Código</th><th>Equipo</th><th>Ubicación / responsable</th>${adm?'<th>Observaciones</th>':''}<th>Fallas</th>${adm?'<th></th>':''}</tr></thead><tbody>
   ${lista.map(e=>{const c=catDe(e),r=CAT.resumen(e),o=adm?obsDe(e):[];return `<tr class="click" data-ficha="${esc(e.id)}" tabindex="0">
     <td class="code">${esc(e.id)}</td>
-    <td><b style="font-weight:600">${esc(e.nombre)}</b><br><small><span aria-hidden="true">${c.icono}</span> ${esc(c.nombre)}${e.ficha&&e.ficha.subtipo?' · '+esc(e.ficha.subtipo):''}</small>${r?`<br><small class="hint">${esc(r)}</small>`:''}${e.critico?'<br><span class="crit">Crítico</span>':''}${e.activo?'':'<br><span class="pill s-anulado">De baja</span>'}</td>
+    <td><b style="font-weight:600">${esc(e.nombre)}</b><br><small><span aria-hidden="true">${c.icono}</span> ${esc(c.nombre)}${e.ficha&&e.ficha.subtipo?' · '+esc(e.ficha.subtipo):''}</small>${r?`<br><small class="hint">${esc(r)}</small>`:''}${e.tipo==='Vehículo'?'<br>'+vehPillE(e):''}${e.critico?'<br><span class="crit">Crítico</span>':''}${e.activo?'':'<br><span class="pill s-anulado">De baja</span>'}</td>
     <td>${esc(e.ubic||'—')}<br><small>${esc(e.resp||'')}</small></td>
     ${adm?`<td>${o.map(x=>`<span class="pill ${x.n==='alta'?'p-alta':'p-baja'}">${esc(x.t)}</span>`).join(' ')||'<span class="sla-ok" style="font-size:13px">Sin observaciones</span>'}</td>`:''}
     <td class="code">${fallasDe(e.id).length}</td>
@@ -664,19 +675,69 @@ function vInventario(v){
   v.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{filtroInv=b.dataset.cat;render();});
   const bi=$('#buscaInv'); bi.oninput=()=>{buscaInv=bi.value; const p=bi.selectionStart; render(); const n=$('#buscaInv'); n.focus(); n.setSelectionRange(p,p);};
   v.querySelectorAll('tr[data-ficha]').forEach(r=>{const ab=ev=>{if(ev.target.closest('button'))return; verFicha(r.dataset.ficha);}; r.onclick=ab; r.onkeydown=ev=>{if(ev.key==='Enter')ab(ev);};});
+  const ca=$('#chipAdd'); if(ca) ca.onclick=()=>filtroInv==='todas'?formEquipo(null):pintarFormEquipo(null,filtroInv,null);
   if(adm){ $('#nuevoEq').onclick=()=>formEquipo(null); v.querySelectorAll('[data-eq]').forEach(b=>b.onclick=()=>formEquipo(D.equipos.find(e=>e.id===b.dataset.eq)));
     $('#etqTodas').onclick=()=>{ etqSel=null; tab='etiquetas'; render(); window.scrollTo(0,0); };
     v.querySelectorAll('[data-qr]').forEach(b=>b.onclick=()=>{ etqSel=[b.dataset.qr]; tab='etiquetas'; render(); window.scrollTo(0,0); }); }
+}
+// Flota vehicular: estado de cada vehículo (en uso, en taller, fuera de servicio) y sus fallas
+function vFlota(v,adm){
+  const todos=D.equipos.filter(e=>e.tipo==='Vehículo'), q=buscaInv.trim().toLowerCase();
+  const n=x=>todos.filter(e=>estVeh(e)===x).length;
+  const lista=todos.filter(e=>(!filtroVeh||(filtroVeh==='-'?!estVeh(e):estVeh(e)===filtroVeh))&&(!q||[e.id,e.nombre,e.ubic,e.resp,...Object.values(e.ficha||{})].join(' ').toLowerCase().includes(q)));
+  const otros=CAT.CATEGORIAS.filter(c=>c.id!=='Vehículo'&&D.equipos.some(e=>e.tipo===c.id));
+  v.innerHTML=`<h2>Flota vehicular</h2>
+  <p class="sub">Estado de cada vehículo: si está <b>en uso</b>, <b>en el taller</b> o <b>fuera de servicio</b>, con su falla actual y su historial de reparaciones. Cada cambio queda en la bitácora.</p>
+  <div class="chips" role="group" aria-label="Filtrar por categoría">
+    <button type="button" class="chip" data-cat="todas">Todos <b>${D.equipos.length}</b></button>
+    ${otros.map(c=>`<button type="button" class="chip" data-cat="${esc(c.id)}"><span aria-hidden="true">${c.icono}</span> ${esc(c.nombre)} <b>${D.equipos.filter(e=>e.tipo===c.id).length}</b></button>`).join('')}
+    <button type="button" class="chip on" data-cat="Vehículo"><span aria-hidden="true">🚚</span> Vehículo <b>${todos.length}</b></button>
+    ${adm?'<button type="button" class="chip chip-add" id="chipAdd">＋ Agregar vehículo</button>':''}
+  </div>
+  <div class="grid kpis accs" style="margin:6px 0 14px">
+    ${CAT.ESTADOS_VEH.map(x=>`<button type="button" class="card kpi kbtn ${filtroVeh===x?'on':''}" data-fv="${esc(x)}"><div class="lab">${esc(x)}</div><div class="val">${n(x)}</div><div class="note">${Math.round(n(x)/Math.max(1,todos.length)*100)} % de la flota</div></button>`).join('')}
+    ${n('')?`<button type="button" class="card kpi kbtn ${filtroVeh==='-'?'on':''}" data-fv="-"><div class="lab">Sin estado</div><div class="val">${n('')}</div><div class="note">por registrar</div></button>`:''}
+  </div>
+  <div class="toolbar"><input id="buscaInv" type="search" placeholder="Buscar: placa, conductor, falla…" value="${esc(buscaInv)}" aria-label="Buscar vehículo" style="min-width:220px">
+    ${filtroVeh?'<button class="btn sm ghost" id="fvTodos" type="button">Ver toda la flota</button>':''}
+    <span class="sp"></span>${adm?'<button class="btn sm ghost" id="etqVeh" type="button">Etiquetas QR</button><a class="btn sm ghost" href="/api/exportar/equipos?cat=Veh%C3%ADculo">Exportar a Excel</a>':''}</div>
+  ${lista.length?`<div class="tablewrap"><table><thead><tr><th>Código</th><th>Vehículo</th><th>Placa</th><th>Asignado a</th><th>Estado</th><th>Falla u observación</th><th>Fallas</th>${adm?'<th></th>':''}</tr></thead><tbody>
+  ${lista.map(e=>{const f=e.ficha||{};return `<tr class="click" data-ficha="${esc(e.id)}" tabindex="0">
+    <td class="code">${esc(e.id)}</td>
+    <td><b style="font-weight:600">${esc(e.nombre)}</b><br><small class="hint">${esc([f.subtipo,f.marca,f.modelo,f.anio].filter(Boolean).join(' · '))}</small></td>
+    <td class="code">${esc(f.placa||'—')}</td>
+    <td>${esc(f.conductor||'—')}</td>
+    <td>${adm?`<select class="selveh" data-sv="${esc(e.id)}" aria-label="Estado de ${esc(e.nombre)}"><option value="">Sin estado</option>${CAT.ESTADOS_VEH.map(x=>`<option ${x===f.estado_v?'selected':''}>${esc(x)}</option>`).join('')}</select>`:vehPillE(e)}${f.estado_v==='En taller'&&f.taller_v?`<br><small>${esc(f.taller_v)}</small>`:''}</td>
+    <td class="wrap">${esc(f.obs_v||'—')}</td>
+    <td class="code">${fallasDe(e.id).length}</td>
+    ${adm?`<td style="white-space:nowrap"><button class="btn sm ghost" data-eq="${esc(e.id)}" type="button">Editar</button> <button class="btn sm ghost" data-qr="${esc(e.id)}" type="button" ${e.activo?'':'disabled'}>QR</button></td>`:''}</tr>`;}).join('')}
+  </tbody></table></div>`:'<div class="tablewrap"><p class="empty">No hay vehículos con este filtro.</p></div>'}
+  <p class="hint" style="margin-top:10px">Toca un vehículo para ver su ficha y sus fallas.${adm?' Cambia el estado directamente en la columna «Estado».':''}</p>`;
+  v.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{filtroInv=b.dataset.cat;filtroVeh='';render();});
+  v.querySelectorAll('[data-fv]').forEach(b=>b.onclick=()=>{filtroVeh=filtroVeh===b.dataset.fv?'':b.dataset.fv; render();});
+  const ft=$('#fvTodos'); if(ft) ft.onclick=()=>{filtroVeh='';render();};
+  const bi=$('#buscaInv'); bi.oninput=()=>{buscaInv=bi.value; const p=bi.selectionStart; render(); const nn=$('#buscaInv'); nn.focus(); nn.setSelectionRange(p,p);};
+  v.querySelectorAll('tr[data-ficha]').forEach(r=>{const ab=ev=>{if(ev.target.closest('button,select'))return; verFicha(r.dataset.ficha);}; r.onclick=ab; r.onkeydown=ev=>{if(ev.key==='Enter'&&!ev.target.closest('select'))ab(ev);};});
+  if(adm){
+    $('#chipAdd').onclick=()=>pintarFormEquipo(null,'Vehículo',null);
+    $('#etqVeh').onclick=()=>{ etqSel=todos.filter(e=>e.activo).map(e=>e.id); tab='etiquetas'; render(); window.scrollTo(0,0); };
+    v.querySelectorAll('[data-eq]').forEach(b=>b.onclick=()=>formEquipo(D.equipos.find(e=>e.id===b.dataset.eq)));
+    v.querySelectorAll('[data-qr]').forEach(b=>b.onclick=()=>{ etqSel=[b.dataset.qr]; tab='etiquetas'; render(); window.scrollTo(0,0); });
+    v.querySelectorAll('[data-sv]').forEach(sel=>sel.onchange=()=>{ const e=D.equipos.find(x=>x.id===sel.dataset.sv); const st=sel.value;
+      if(st==='En taller'){ const t=prompt('¿En qué taller está?',(e.ficha||{}).taller_v||'Taller JC'); if(t===null){render();return;} const o=prompt('Falla u observación (opcional)',(e.ficha||{}).obs_v||''); cambiarEstadoVeh(e,st,{taller_v:t.trim(),...(o!==null?{obs_v:o.trim()}:{})}); }
+      else cambiarEstadoVeh(e,st); });
+  }
 }
 // Ficha técnica completa de un equipo, con sus observaciones y su historial de fallas
 function verFicha(id){
   const e=D.equipos.find(x=>x.id===id); if(!e) return;
   const adm=ADMIN.includes(D.yo.rol), c=catDe(e), f=e.ficha||{}, o=adm?obsDe(e):[], casos=fallasDe(e.id);
   const fila=(l,v)=>v===''||v==null?'':`<dt>${esc(l)}</dt><dd>${esc(v)}</dd>`;
-  const tecnica=CAT.camposDe(e.tipo).map(x=>fila(x.l,valorFicha(x,f[x.k]))).join('');
+  const tecnica=CAT.camposDe(e.tipo).filter(x=>!['estado_v','taller_v','obs_v'].includes(x.k)).map(x=>fila(x.l,valorFicha(x,f[x.k]))).join('');
   const gasto=casos.reduce((s,k)=>s+(k.monto||0),0);
   abrirDrawer(`<span class="code" style="font-size:13px;display:block">${esc(e.id)} · ${c.icono} ${esc(c.nombre)}</span>${esc(e.nombre)}`,`
     <div style="display:flex;gap:8px;flex-wrap:wrap">${e.critico?'<span class="crit">Equipo crítico</span>':''}${e.activo?'<span class="pill s-resuelto">Activo</span>':'<span class="pill s-anulado">De baja</span>'}</div>
+    ${e.tipo==='Vehículo'?`<div class="vehest"><div><b>Estado:</b> ${vehPillE(e)}${f.estado_v==='En taller'&&f.taller_v?` · ${esc(f.taller_v)}`:''}${f.obs_v?`<br><small>${esc(f.obs_v)}</small>`:''}</div>${adm?`<div class="vehbtn">${CAT.ESTADOS_VEH.filter(x=>x!==f.estado_v).map(x=>`<button type="button" class="btn sm ghost" data-est="${esc(x)}">Marcar ${esc(x.toLowerCase())}</button>`).join('')}</div>`:''}</div>`:''}
     ${o.length?`<div class="obsbox"><b>Observaciones de auditoría</b><ul>${o.map(x=>`<li class="${x.n==='alta'?'sla-bad':''}">${esc(x.t)}</li>`).join('')}</ul></div>`:''}
     ${(()=>{const a=fila('Ubicación',e.ubic)+fila(c.id==='Vehículo'?'Área responsable':'Responsable',e.resp)+fila('Para qué se usa',e.uso)+fila('Compra (año-mes)',e.compra); return a?`<div><h4 class="fs-t">Asignación</h4><dl class="meta">${a}</dl></div>`:'';})()}
     ${adm||D.yo.rol==='proveedor'?`<div><h4 class="fs-t">Ficha técnica</h4>${tecnica||e.so?`<dl class="meta">${e.tipo==='Computadora'?fila('Sistema operativo',e.so):''}${tecnica}</dl>`:'<p class="hint">Todavía no se han llenado los datos técnicos.</p>'}
@@ -686,6 +747,9 @@ function verFicha(id){
         <p class="hint" style="margin-top:6px">Gasto en reparaciones: <b>${L(gasto)}</b>${f.costo?` · ${Math.round(gasto/f.costo*100)} % del costo del equipo`:''}</p>`:'<p class="hint">Sin fallas registradas.</p>'}</div>`:''}
     ${adm?`<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="fEditar" type="button">Editar</button>${e.activo?'<button class="btn ghost" id="fQR" type="button">Etiqueta QR</button>':''}</div>`:''}`,
     d=>{ d.querySelectorAll('[data-caso]').forEach(r=>{r.onclick=()=>abrirCaso(r.dataset.caso); r.onkeydown=ev=>{if(ev.key==='Enter')abrirCaso(r.dataset.caso);};});
+      d.querySelectorAll('[data-est]').forEach(b=>b.onclick=()=>{ const st=b.dataset.est; let extra;
+        if(st==='En taller'){ const t=prompt('¿En qué taller está?',f.taller_v||'Taller JC'); if(t===null) return; const ob=prompt('Falla u observación (opcional)',f.obs_v||''); extra={taller_v:t.trim(),...(ob!==null?{obs_v:ob.trim()}:{})}; }
+        cambiarEstadoVeh(e,st,extra).then(()=>verFicha(e.id)); });
       const ed=d.querySelector('#fEditar'); if(ed) ed.onclick=()=>formEquipo(e);
       const qr=d.querySelector('#fQR'); if(qr) qr.onclick=()=>{ cerrar(); etqSel=[e.id]; tab='etiquetas'; render(); window.scrollTo(0,0); }; });
 }
@@ -884,7 +948,7 @@ function vEtiquetas(v){
   const lista=etqSel?activos.filter(e=>etqSel.includes(e.id)):activos;
   const seguro=urlBase().startsWith('https://');
   v.innerHTML=`<div class="noprint">
-    <h2>Etiquetas QR de los equipos</h2>
+    <h2>Etiquetas QR ${lista.length&&lista.every(e=>e.tipo==='Vehículo')?'de los vehículos':'de los equipos'}</h2>
     <p class="sub">Pega cada etiqueta en su equipo. Quien la escanee con la cámara del celular entra al programa con «Reportar falla» y el equipo ya elegido; si no ha iniciado sesión, primero se le pide el usuario.</p>
     <div class="toolbar"><button class="btn sm ghost" id="volverInv" type="button">← Inventario</button>
       ${etqSel?'<button class="btn sm ghost" id="verTodas" type="button">Ver todos los equipos</button>':''}
@@ -893,7 +957,7 @@ function vEtiquetas(v){
   </div>
   ${lista.length?`<div class="etiquetas">${lista.map(e=>`<div class="etq">
       ${qrSVG(urlEquipo(e.id),{margen:2,clase:'qrcod'})}
-      <div class="etq-txt"><div class="etq-id">${esc(e.id)}</div><div class="etq-nom">${esc(e.nombre)}</div>${e.ubic?`<div class="etq-ub">${esc(e.ubic)}</div>`:''}
+      <div class="etq-txt"><div class="etq-id">${esc(e.id)}</div><div class="etq-nom">${esc(e.nombre)}</div>${e.tipo==='Vehículo'&&(e.ficha||{}).placa?`<div class="etq-ub"><b>Placa ${esc(e.ficha.placa)}</b></div>`:e.ubic?`<div class="etq-ub">${esc(e.ubic)}</div>`:''}
         <div class="etq-pie">Escanea para reportar una falla<br><b>Alimsa Soporte</b></div></div></div>`).join('')}</div>`
     :'<p class="empty">No hay equipos activos.</p>'}`;
   $('#volverInv').onclick=()=>{ tab='inventario'; render(); };

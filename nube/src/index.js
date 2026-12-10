@@ -24,6 +24,7 @@ const fondo = p => { const s = als.getStore(); if (s) s.waitUntil(p.catch(e => c
 
 const ROLES = { asistente: 'Asistente administrativo', gerente: 'Gerente general', auditor: 'Auditor', personal: 'Personal de oficina', proveedor: 'Proveedor (PC Solution)' };
 const ADMIN = ['asistente', 'gerente', 'auditor'];
+const VE_USR = ['gerente', 'auditor']; // quién ve y administra los usuarios (administración no)
 const CATS = ['Hardware', 'Software', 'Red', 'Impresión', 'Cámaras'];
 const CATS_VEH = CAT.FALLAS_VEH;
 const esVeh = k => k.ambito === 'veh';
@@ -382,10 +383,10 @@ R('POST', '/api/registro', 'publico', async ({ body, ip }) => {
     usuario, nombre, 'personal', await hashClave(clave), area, ahoraISO());
   recientes.push(Date.now()); await limGuardar(key, { lista: recientes });
   await bit({ nombre, usuario, rol: '—' }, 'Solicitó una cuenta', 'usuario', usuario, { area }, ip);
-  await aviso('R12', { roles: ['gerente', 'auditor', 'asistente'] }, `${nombre} (${area}) solicitó una cuenta con el usuario «${usuario}». Apruébala en la pestaña Usuarios.`);
-  return { msg: 'Solicitud enviada. Podrás entrar cuando el gerente, el auditor o el asistente aprueben tu cuenta.' };
+  await aviso('R12', { roles: VE_USR }, `${nombre} (${area}) solicitó una cuenta con el usuario «${usuario}». Apruébala en la pestaña Usuarios.`);
+  return { msg: 'Solicitud enviada. Podrás entrar cuando el gerente o el auditor aprueben tu cuenta.' };
 });
-R('POST', '/api/usuarios/:id/solicitud', ADMIN, async ({ u, body, params, ip }) => {
+R('POST', '/api/usuarios/:id/solicitud', VE_USR, async ({ u, body, params, ip }) => {
   const x = await one('SELECT * FROM usuarios WHERE id=? AND solicitud=1', Number(params[0]));
   if (!x) throw E(404, 'Solicitud no encontrada o ya atendida');
   if (!body.aprobar) {
@@ -459,7 +460,7 @@ R('GET', '/api/datos', 'auth', async ({ u }) => {
       DB.prepare("SELECT id,usuario,nombre,rol,area,activo,solicitud,cambiar_clave,creado,(COALESCE(ntfy,'')<>'' OR COALESCE(telegram,'')<>'' OR EXISTS(SELECT 1 FROM push_subs p WHERE p.usuario_id=usuarios.id)) AS celular FROM usuarios ORDER BY rol,nombre"),
       DB.prepare('SELECT COUNT(*) n FROM casos WHERE ejemplo=1')
     ]);
-    d.avisos = av.results; d.hallazgos = await listaHallazgos(); d.usuarios = us.results; d.areas = AREAS; d.ejemplos = ej.results[0].n;
+    d.avisos = av.results; d.hallazgos = await listaHallazgos(); d.usuarios = VE_USR.includes(u.rol) ? us.results : []; d.areas = AREAS; d.ejemplos = ej.results[0].n;
     d.aud = await datosAud();
   } else if (u.rol === 'proveedor') {
     d.avisos = await all('SELECT a.* FROM avisos a JOIN notif n ON n.aviso_id=a.id WHERE n.usuario_id=? ORDER BY a.id DESC LIMIT 300', u.id);
@@ -848,7 +849,7 @@ R('POST', '/api/reglas/:id', ['asistente', 'gerente'], async ({ u, body, params,
 });
 
 // --- usuarios ---
-R('POST', '/api/usuarios', ADMIN, async ({ u, body, ip }) => {
+R('POST', '/api/usuarios', VE_USR, async ({ u, body, ip }) => {
   const usuario = normUsuario(body.usuario), nombre = txt(body.nombre, 80), rol = body.rol, clave = String(body.clave || ''), area = AREAS.includes(body.area) ? body.area : null;
   if (!/^[a-z0-9._-]{3,30}$/.test(usuario)) throw E(400, 'El usuario debe tener de 3 a 30 letras minúsculas, números, punto o guion');
   if (!nombre) throw E(400, 'Escribe el nombre');
@@ -860,7 +861,7 @@ R('POST', '/api/usuarios', ADMIN, async ({ u, body, ip }) => {
   await bit(u, 'Creó usuario', 'usuario', usuario, { nombre, rol, area }, ip);
   return { msg: `Usuario ${usuario} creado. Deberá cambiar la contraseña al entrar.` };
 });
-R('PUT', '/api/usuarios/:id', ADMIN, async ({ u, body, params, ip }) => {
+R('PUT', '/api/usuarios/:id', VE_USR, async ({ u, body, params, ip }) => {
   const x = await one('SELECT * FROM usuarios WHERE id=?', Number(params[0])); if (!x) throw E(404, 'Usuario no encontrado');
   const nombre = txt(body.nombre, 80) || x.nombre, rol = ROLES[body.rol] ? body.rol : x.rol, activo = body.activo === false ? 0 : 1, area = AREAS.includes(body.area) ? body.area : x.area;
   const usuario = body.usuario === undefined ? x.usuario : normUsuario(body.usuario);

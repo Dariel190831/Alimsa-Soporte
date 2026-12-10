@@ -4,6 +4,8 @@
   'use strict';
   const MARCA = { k: 'marca', l: 'Marca', t: 'texto' }, MODELO = { k: 'modelo', l: 'Modelo', t: 'texto' }, SERIE = { k: 'serie', l: 'Número de serie', t: 'texto' };
   const IP = { k: 'ip', l: 'Dirección IP', t: 'texto', ph: 'Ej.: 192.168.1.20' };
+  // Estado de un vehículo de la flota
+  const ESTADOS_VEH = ['En uso', 'En taller', 'Fuera de servicio'];
   const CATEGORIAS = [
     { id: 'Computadora', nombre: 'Computadora', icono: '💻', prefijo: 'PC', it: true, desc: 'Laptop, escritorio o servidor', campos: [
       { k: 'subtipo', l: 'Tipo de computadora', t: 'opc', o: ['Laptop', 'Escritorio', 'Todo en uno', 'Servidor'] },
@@ -60,7 +62,10 @@
       { k: 'operador', l: 'Operador', t: 'texto', ph: 'Ej.: Claro, Tigo' }
     ] },
     { id: 'Vehículo', nombre: 'Vehículo', icono: '🚚', prefijo: 'VEH', it: false, desc: 'Automóvil, pick-up, camión o moto', campos: [
-      { k: 'subtipo', l: 'Tipo', t: 'opc', o: ['Automóvil', 'Pick-up', 'Camión', 'Motocicleta', 'Otro'] },
+      { k: 'estado_v', l: 'Estado', t: 'opc', o: ESTADOS_VEH },
+      { k: 'taller_v', l: 'Taller donde está', t: 'texto', ph: 'Ej.: Taller JC' },
+      { k: 'obs_v', l: 'Falla u observación actual', t: 'texto', ph: 'Ej.: Cambio de embrague' },
+      { k: 'subtipo', l: 'Tipo', t: 'opc', o: ['Automóvil', 'Pick-up', 'Camión', 'Motocicleta', 'Maquinaria', 'Otro'] },
       MARCA, MODELO,
       { k: 'anio', l: 'Año', t: 'num' },
       { k: 'placa', l: 'Placa', t: 'texto' },
@@ -103,13 +108,14 @@
   function observaciones(e, hoy) {
     const f = e.ficha || {}, o = [], venc = d => d && d < hoy;
     if (e.tipo === 'Computadora') {
-      if (f.win_activado === 'No') o.push({ t: 'Windows sin activar', n: 'alta' });
+      if (f.win_activado === 'No' && !/mac|linux/i.test(e.so || '')) o.push({ t: 'Windows sin activar', n: 'alta' });
       if (f.office_lic === 'Sin licencia') o.push({ t: 'Office sin licencia', n: 'alta' });
       if (f.antivirus === 'No tiene') o.push({ t: 'Sin antivirus', n: 'alta' });
       else if (f.antivirus !== 'Windows Defender' && venc(f.antivirus_vence)) o.push({ t: 'Antivirus vencido', n: 'alta' });
       if (f.respaldo === 'No') o.push({ t: 'Sin respaldo', n: 'alta' });
       if ((e.sw || []).some(s => /sin licencia/i.test(s))) o.push({ t: 'Software sin licencia', n: 'alta' });
-      const faltan = ['procesador', 'ram', 'disco_gb', 'win_activado', 'antivirus'].filter(k => !f[k]);
+      const win = !/mac|linux/i.test(e.so || '') && !/apple/i.test(f.marca || ''); // Windows activado solo aplica a Windows
+      const faltan = ['procesador', 'ram', 'disco_gb', ...(win ? ['win_activado'] : []), 'antivirus'].filter(k => !f[k]);
       if (faltan.length) o.push({ t: 'Ficha incompleta', n: 'info' });
     }
     if (e.tipo === 'UPS' && f.bateria_fecha) {
@@ -133,7 +139,7 @@
     } else if (e.tipo === 'Impresora') {
       if (f.subtipo) p.push(f.subtipo); if (f.color) p.push(f.color); if (f.funcion) p.push(/Multi/.test(f.funcion) ? 'Multifuncional' : 'Solo impresora');
     } else if (e.tipo === 'Vehículo') {
-      if (f.placa) p.push('Placa ' + f.placa); if (f.anio) p.push(f.anio); if (f.km) p.push(Number(f.km).toLocaleString('es-HN') + ' km');
+      if (f.estado_v) p.push(f.estado_v); if (f.placa) p.push('Placa ' + f.placa); if (f.anio) p.push(f.anio); if (f.km) p.push(Number(f.km).toLocaleString('es-HN') + ' km');
     } else if (e.tipo === 'UPS') { if (f.va) p.push(f.va + ' VA'); if (f.autonomia) p.push(f.autonomia + ' min'); }
     else if (e.tipo === 'Red') { if (f.proveedor) p.push(f.proveedor); if (f.velocidad) p.push(f.velocidad + ' Mbps'); }
     else if (e.tipo === 'Cámaras') { if (f.canales) p.push(f.canales + ' canales'); if (f.dias) p.push(f.dias + ' días'); }
@@ -141,7 +147,7 @@
   }
   // Tipos de falla de un vehículo (se mandan al taller, no a PC Solution)
   const FALLAS_VEH = ['Motor', 'Frenos', 'Llantas', 'Sistema eléctrico', 'Suspensión', 'Carrocería', 'Mantenimiento', 'Otro'];
-  const api = { CATEGORIAS, COMUNES, FALLAS_VEH, cat, camposDe, limpiarFicha, observaciones, resumen };
+  const api = { ESTADOS_VEH, CATEGORIAS, COMUNES, FALLAS_VEH, cat, camposDe, limpiarFicha, observaciones, resumen };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   g.AlimsaCat = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

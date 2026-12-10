@@ -26,3 +26,6 @@ herramientas/cloudflared.exe
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Cargas con datos reales de la empresa (nombres de conductores, placas, números de serie)
+nube/herramientas/flota.mjs

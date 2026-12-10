@@ -325,3 +325,8 @@ h3.audh{font-size:16px;margin:20px 0 8px}
 @media (max-width:600px){.firmas.f3,.firmas.f2{grid-template-columns:1fr;max-width:none}}
 .anexo{break-before:page}.ficha-hz{break-inside:avoid;border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:10px}
 .ficha-hz .fh-top{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}.ficha-hz .fh-top span{font-size:13px;color:var(--muted,#666)}
+/* flota vehicular */
+.chip.chip-add{border-style:dashed;color:var(--accent,#0f6b5c);font-weight:600}
+.vehest{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.vehbtn{display:flex;gap:6px;flex-wrap:wrap}
+select.selveh{padding:4px 6px;font-size:13px;min-width:140px}
