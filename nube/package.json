@@ -1,0 +1,1 @@
+{"name":"alimsa-nube","private":true,"type":"module","scripts":{"dev":"wrangler dev","deploy":"wrangler deploy"},"devDependencies":{"wrangler":"^4.171.0"},"allowScripts":{"workerd@1.20261201.1":true}}

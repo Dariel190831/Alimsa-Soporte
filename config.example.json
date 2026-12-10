@@ -1,0 +1,8 @@
+{
+  "puerto": 3000,
+  "ntfy_servidor": "https://ntfy.sh",
+  "telegram_token": "",
+  "sla_horas": { "Alta": 24, "Media": 48, "Baja": 72 },
+  "clave_inicial": "",
+  "url_publica": "https://alimsa.darielmencia.lat"
+}

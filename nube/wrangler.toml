@@ -1,0 +1,38 @@
+# Alimsa Soporte en Cloudflare (plan gratis): Workers + D1 + KV + tarea programada
+name = "alimsa-soporte"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+routes = [{ pattern = "alimsa.darielmencia.lat", custom_domain = true }]
+
+# La interfaz (la misma carpeta public/ de la versión local)
+[assets]
+directory = "../public"
+binding = "ASSETS"
+
+# Base de datos (SQLite en Cloudflare)
+[[d1_databases]]
+binding = "DB"
+database_name = "alimsa"
+database_id = "a13378b3-5ab2-4dd6-9eb9-4188ef8b14ea"
+migrations_dir = "migraciones"
+
+# Archivos de evidencia
+[[kv_namespaces]]
+binding = "EVID"
+id = "4b3a0d21071a404fb705d4e82d32e5d9"
+
+# Motor de alertas: cada minuto
+[triggers]
+crons = ["* * * * *"]
+
+[vars]
+URL_PUBLICA = "https://alimsa.darielmencia.lat"
+NTFY_SERVIDOR = "https://ntfy.sh"
+PUSH_CONTACTO = "mailto:soporte@alimsa.hn"
+SLA_HORAS = '{"Alta":24,"Media":48,"Baja":72}'
+PBKDF2_ITER = "50000"
+
+[observability]
+enabled = true

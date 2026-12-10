@@ -1,0 +1,28 @@
+# Dependencias y archivos generados
+node_modules/
+nube/.wrangler/
+.wrangler/
+
+# Configuración local (contraseña inicial y token de Telegram): usar config.example.json
+config.json
+.dev.vars
+*.env
+.env*
+
+# Datos reales: base de datos, evidencias, respaldos y exportaciones
+datos/
+nube/.migracion/
+*.db
+*.db-shm
+*.db-wal
+*.sql.bak
+
+# Binarios y documentos entregables
+herramientas/cloudflared.exe
+*.exe
+*.pdf
+
+# Sistema
+.DS_Store
+Thumbs.db
+desktop.ini

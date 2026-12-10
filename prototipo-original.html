@@ -1,0 +1,646 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alimsa Soporte</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: barra superior con selector de rol + pestañas; barra de simulación de fecha; contenido en una columna ancha con tarjetas por función */
+:root{
+  --bg:#F3F6F5; --surface:#FFFFFF; --surface-2:#EAF0EE; --line:#D3DDDA;
+  --fg:#15211E; --muted:#5A6B66; --accent:#0F6B5C; --accent-fg:#FFFFFF; --accent-soft:#D8EDE8;
+  --ok:#2F7D3A; --ok-soft:#DFF1E1; --warn:#9A6700; --warn-soft:#FBEFCF; --bad:#B42318; --bad-soft:#FBE2DF;
+  --info:#285A9E; --info-soft:#DEE8F7;
+  --font:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+  --r:10px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0E1513; --surface:#16201D; --surface-2:#1D2A26; --line:#2C3B37;
+  --fg:#E6EEEB; --muted:#9AADA7; --accent:#4FB9A3; --accent-fg:#06201A; --accent-soft:#163A33;
+  --ok:#6CCB7A; --ok-soft:#1A3320; --warn:#E7B54A; --warn-soft:#3A2E12; --bad:#F2827A; --bad-soft:#40201D;
+  --info:#8DB3EC; --info-soft:#1B2A40; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0E1513; --surface:#16201D; --surface-2:#1D2A26; --line:#2C3B37;
+  --fg:#E6EEEB; --muted:#9AADA7; --accent:#4FB9A3; --accent-fg:#06201A; --accent-soft:#163A33;
+  --ok:#6CCB7A; --ok-soft:#1A3320; --warn:#E7B54A; --warn-soft:#3A2E12; --bad:#F2827A; --bad-soft:#40201D;
+  --info:#8DB3EC; --info-soft:#1B2A40; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:15px;line-height:1.5}
+.wrap{max-width:1180px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 48px}
+header.top{background:var(--surface);border-bottom:1px solid var(--line)}
+.topin{max-width:1180px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:14px 0;display:flex;flex-direction:column;gap:12px}
+.brandrow{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px}
+.logo{width:34px;height:34px;border-radius:8px;background:var(--accent);color:var(--accent-fg);display:grid;place-items:center;font-weight:700;font-size:15px}
+.brand h1{font-size:18px;margin:0;line-height:1.1}
+.brand small{display:block;color:var(--muted);font-size:12.5px}
+.role{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+select,input,textarea{font:inherit;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+select:focus,input:focus,textarea:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+nav.tabs{display:flex;gap:4px;overflow-x:auto}
+nav.tabs button{background:none;border:none;border-bottom:3px solid transparent;padding:10px 12px;font:inherit;font-weight:500;color:var(--muted);cursor:pointer;white-space:nowrap}
+nav.tabs button[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--accent)}
+.badge{display:inline-block;min-width:20px;padding:0 6px;margin-left:6px;border-radius:99px;background:var(--info);color:var(--surface);font-size:11.5px;font-weight:700;line-height:18px;text-align:center}
+.demo{margin:16px 0 0;font-size:13px;color:var(--muted);background:var(--surface-2);border:1px dashed var(--line);border-radius:8px;padding:10px 12px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+.demo .sim{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-left:auto}
+.demo .sim b{color:var(--fg);font-family:var(--mono);font-weight:500}
+h2{font-size:20px;margin:24px 0 4px;text-wrap:balance}
+.sub{color:var(--muted);margin:0 0 16px;max-width:72ch}
+.grid{display:grid;gap:12px}
+.kpis{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;min-width:0}
+.kpi .lab{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.kpi .val{font-size:30px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.2;margin-top:4px}
+.kpi .note{font-size:13px;color:var(--muted)}
+.two{grid-template-columns:repeat(auto-fit,minmax(320px,1fr));margin-top:12px}
+.card h3{font-size:15px;margin:0 0 12px}
+.bars{display:flex;align-items:flex-end;gap:10px;height:150px;padding-top:8px;border-bottom:1px solid var(--line)}
+.bar{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px;min-width:0}
+.bar span.v{font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted)}
+.bar div{width:100%;max-width:42px;background:var(--accent);border-radius:4px 4px 0 0}
+.barl{display:flex;gap:10px;margin-top:6px}
+.barl span{flex:1;text-align:center;font-size:12px;color:var(--muted)}
+.hrow{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1.3fr) 32px;gap:10px;align-items:center;padding:6px 0;font-size:14px}
+.hrow .track{height:10px;background:var(--surface-2);border-radius:5px;overflow:hidden}
+.hrow .fill{height:100%;background:var(--accent)}
+.hrow .n{text-align:right;font-variant-numeric:tabular-nums}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600;background:var(--surface-2);white-space:nowrap}
+tr:last-child td{border-bottom:none}
+tbody tr.click{cursor:pointer}
+tbody tr.click:hover{background:var(--surface-2)}
+.code{font-family:var(--mono);font-size:13px}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.p-alta{background:var(--bad-soft);color:var(--bad)} .p-media{background:var(--warn-soft);color:var(--warn)} .p-baja{background:var(--surface-2);color:var(--muted)}
+.s-nuevo{background:var(--info-soft);color:var(--info)} .s-orden{background:var(--warn-soft);color:var(--warn)} .s-atencion{background:var(--accent-soft);color:var(--accent)} .s-resuelto{background:var(--ok-soft);color:var(--ok)} .s-cerrado{background:var(--surface-2);color:var(--muted)} .s-anulado{background:var(--bad-soft);color:var(--bad)}
+.c-wa{background:var(--ok-soft);color:var(--ok)} .c-mail{background:var(--info-soft);color:var(--info)}
+.sla-ok{color:var(--ok);font-weight:600} .sla-bad{color:var(--bad);font-weight:600} .sla-run{color:var(--warn);font-weight:600}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.btn{font:inherit;font-weight:600;border-radius:8px;padding:9px 14px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-fg);cursor:pointer}
+.btn.sm{padding:5px 10px;font-size:13px}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+form.stack{display:grid;gap:14px;max-width:640px}
+label.f{display:grid;gap:6px;font-weight:500;font-size:14px}
+label.f small{font-weight:400;color:var(--muted)}
+label.f select,label.f input,label.f textarea{width:100%;min-width:0;max-width:100%}
+.row2 > *{min-width:0}
+.row2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.qr{display:flex;gap:14px;align-items:center;background:var(--surface-2);border-radius:var(--r);padding:12px;font-size:13.5px;color:var(--muted)}
+.qr svg{flex:none;width:64px;height:64px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.2);z-index:30;max-width:calc(100% - 32px)}
+.overlay{position:fixed;inset:0;background:rgba(10,20,18,.45);display:flex;justify-content:flex-end;z-index:20}
+.drawer{width:min(560px,100%);height:100%;background:var(--surface);overflow-y:auto;padding:20px max(20px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) 20px;padding-top:calc(20px + env(safe-area-inset-top,0px));display:flex;flex-direction:column;gap:16px}
+.drawer .hd{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.drawer h3{margin:0;font-size:18px}
+.x{background:none;border:1px solid var(--line);border-radius:8px;width:34px;height:34px;cursor:pointer;color:var(--fg);font-size:18px;flex:none}
+dl.meta{display:grid;grid-template-columns:140px 1fr;gap:6px 12px;margin:0;font-size:14px}
+dl.meta dt{color:var(--muted)} dl.meta dd{margin:0;min-width:0}
+.timeline{border-left:2px solid var(--line);margin-left:6px;padding-left:16px;display:grid;gap:10px}
+.timeline div{position:relative;font-size:14px}
+.timeline div::before{content:"";position:absolute;left:-22px;top:6px;width:10px;height:10px;border-radius:50%;background:var(--accent)}
+.timeline div.auto::before{background:var(--info);border-radius:2px}
+.timeline div.auto{color:var(--info)}
+.timeline time{display:block;font-size:12px;color:var(--muted);font-family:var(--mono)}
+.actions{background:var(--surface-2);border-radius:var(--r);padding:14px;display:grid;gap:10px}
+.actions h4{margin:0;font-size:14px}
+.hint{font-size:13px;color:var(--muted);margin:0}
+.empty{color:var(--muted);padding:20px;text-align:center}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--muted);margin-top:8px}
+.crit{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--bad)}
+.sw{position:relative;display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;color:var(--muted)}
+.sw input{position:absolute;opacity:0;width:1px;height:1px}
+.sw span.t{width:38px;height:22px;border-radius:99px;background:var(--line);position:relative;transition:background .15s;flex:none}
+.sw span.t::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--surface);transition:left .15s}
+.sw input:checked + span.t{background:var(--accent)}
+.sw input:checked + span.t::after{left:19px}
+.sw input:focus-visible + span.t{outline:2px solid var(--accent);outline-offset:2px}
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:16px}
+.flow div{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px;font-size:13.5px}
+.flow b{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--info);margin-bottom:4px}
+.logrow{display:grid;grid-template-columns:150px 44px minmax(0,1fr);gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+.logrow:last-child{border-bottom:none}
+.logrow time{font-family:var(--mono);font-size:12px;color:var(--muted);white-space:nowrap}
+.logrow .para{font-size:12.5px;color:var(--muted)}
+.new{animation:none}
+@media (prefers-reduced-motion:no-preference){.new{animation:flash 1.6s ease-out}@keyframes flash{from{background:var(--info-soft)}to{background:transparent}}}
+@media (max-width:560px){dl.meta{grid-template-columns:1fr} dl.meta dt{margin-top:6px} .logrow{grid-template-columns:1fr} .demo .sim{margin-left:0}}
+@media (prefers-reduced-motion:no-preference){.drawer{animation:slide .18s ease-out}@keyframes slide{from{transform:translateX(30px);opacity:.6}to{transform:none;opacity:1}}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="topin">
+    <div class="brandrow">
+      <div class="brand"><div class="logo" aria-hidden="true">A</div><div><h1>Alimsa Soporte</h1><small>Gestión automatizada de fallas y equipos de oficina</small></div></div>
+      <label class="role" for="rol">Ver como
+        <select id="rol">
+          <option value="asistente">Asistente administrativo</option>
+          <option value="gerente">Gerente general</option>
+          <option value="personal">Personal de oficina</option>
+          <option value="proveedor">PC Solution (proveedor)</option>
+        </select>
+      </label>
+    </div>
+    <nav class="tabs" role="tablist" id="tabs"></nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="demo">
+    <span>Prototipo con datos de ejemplo. Cambia el rol en <b>Ver como</b>. Los cambios se pierden al recargar.</span>
+    <span class="sim">Fecha simulada: <b id="fechaSim"></b>
+      <button class="btn sm ghost" id="av1" type="button">Avanzar 1 día</button>
+      <button class="btn sm" id="av7" type="button">Avanzar 1 semana</button>
+    </span>
+  </div>
+  <section id="view"></section>
+</main>
+
+<div id="drawer" hidden></div>
+<div id="toast" class="toast" hidden></div>
+
+<script>
+(function(){
+let ahora = new Date('2026-11-23T15:00:00');
+const SLA = {Alta:24, Media:48, Baja:72}; // horas acordadas propuestas
+
+const equipos = [
+  {id:'PC-01', nombre:'Laptop HP ProBook', tipo:'Computadora', ubic:'Gerencia', resp:'Gerente general', critico:false, so:'Windows 11 Pro', sw:['Office 365','Hikvision iVMS'], compra:'2023-03'},
+  {id:'PC-02', nombre:'Laptop Dell Latitude', tipo:'Computadora', ubic:'Administración', resp:'Asistente administrativo', critico:true, uso:'Elabora el informe mensual para la Municipalidad', so:'Windows 11 Pro', sw:['Office 365','Dropbox'], compra:'2022-08'},
+  {id:'PC-03', nombre:'Desktop Lenovo ThinkCentre', tipo:'Computadora', ubic:'Sistemas', resp:'Analista de sistemas', critico:true, uso:'Maneja las rutas en DataScope', so:'Windows 11 Pro', sw:['DataScope','Office 365','Plataforma GPS'], compra:'2021-11'},
+  {id:'PC-04', nombre:'Laptop Acer Aspire', tipo:'Computadora', ubic:'Subgerencia', resp:'Subgerente', critico:false, so:'Windows 11 Home', sw:['Office 2021','WinRAR (sin licencia)'], compra:'2020-05'},
+  {id:'PC-05', nombre:'Laptop HP 240', tipo:'Computadora', ubic:'Supervisión', resp:'Supervisores (compartida)', critico:false, so:'Windows 11 Home', sw:['Office 365'], compra:'2024-01'},
+  {id:'IMP-01', nombre:'Impresora Epson L3250', tipo:'Impresora', ubic:'Administración', resp:'Asistente administrativo', critico:false, compra:'2023-06'},
+  {id:'CAM-01', nombre:'Grabador Hikvision 36 canales', tipo:'Cámaras', ubic:'Gerencia', resp:'Gerente general', critico:true, uso:'Graba las cámaras de oficinas, estacionamiento y predio', compra:'2022-02'},
+  {id:'RED-01', nombre:'Router Claro (principal)', tipo:'Red', ubic:'Administración', resp:'Asistente administrativo', critico:true, uso:'Internet principal de la oficina', compra:'2023-09'},
+  {id:'RED-02', nombre:'Router Multicable (respaldo)', tipo:'Red', ubic:'Administración', resp:'Asistente administrativo', critico:false, compra:'2024-04'}
+];
+
+let casos = [
+  c('F-031','PC-03','No abre DataScope, se cierra al cargar las rutas','Software','Analista de sistemas','2026-11-21T08:40','Orden emitida',{orden:'OC-0412',monto:850},[['2026-11-21T08:40','Falla reportada'],['2026-11-21T10:15','Orden de compra OC-0412 emitida a PC Solution']]),
+  c('F-030','IMP-01','Imprime con rayas y manchas','Impresión','Asistente administrativo','2026-11-20T14:05','Nuevo',null,[['2026-11-20T14:05','Falla reportada']]),
+  c('F-029','PC-02','La laptop se apaga sola cuando se calienta','Hardware','Asistente administrativo','2026-11-18T09:30','En atención',{orden:'OC-0409',monto:1200,atencion:'Visita'},[['2026-11-18T09:30','Falla reportada'],['2026-11-18T11:00','Orden de compra OC-0409 emitida'],['2026-11-22T10:00','PC Solution inició atención (visita)']]),
+  c('F-028','RED-01','Internet lento por las tardes en toda la oficina','Red','Subgerente','2026-11-10T15:20','Cerrado',{orden:'—',monto:0,atencion:'Visita',solucion:'Claro cambió el router; se reconfiguró la Wi-Fi.',resuelto:'2026-11-11T11:00',confirmado:true},[['2026-11-10T15:20','Falla reportada'],['2026-11-10T16:00','Reportado a Claro; se activó el internet de respaldo (Multicable)'],['2026-11-11T11:00','Resuelto por el proveedor de internet'],['2026-11-11T14:30','Usuario confirmó la solución']]),
+  c('F-027','PC-04','Office pide activar la licencia','Software','Subgerente','2026-10-28T10:10','Cerrado',{orden:'OC-0398',monto:600,atencion:'AnyDesk',autoriza:'Subgerente',solucion:'Se activó Office 2021 con la clave de la empresa.',resuelto:'2026-11-09T11:00',confirmado:true},[['2026-10-28T10:10','Falla reportada'],['2026-10-28T13:00','Orden de compra OC-0398 emitida'],['2026-11-09T10:30','Sesión AnyDesk autorizada por Subgerente'],['2026-11-09T11:00','Resuelto'],['2026-11-09T14:00','Usuario confirmó la solución']]),
+  c('F-026','CAM-01','Dos cámaras del predio sin imagen','Cámaras','Gerente general','2026-10-15T07:50','Cerrado',{orden:'OC-0391',monto:1800,atencion:'Visita',solucion:'Se reemplazó la fuente de poder de las cámaras 12 y 13.',resuelto:'2026-10-24T15:00',confirmado:true},[['2026-10-15T07:50','Falla reportada'],['2026-10-15T09:00','Orden de compra OC-0391 emitida'],['2026-10-24T15:00','Resuelto'],['2026-10-25T08:00','Usuario confirmó la solución']]),
+  c('F-025','PC-03','Pantalla azul al encender','Hardware','Analista de sistemas','2026-09-29T08:20','Cerrado',{orden:'OC-0377',monto:2400,atencion:'Visita',solucion:'Se cambió el disco por un SSD y se restauraron los datos.',resuelto:'2026-10-16T12:00',confirmado:true},[['2026-09-29T08:20','Falla reportada'],['2026-09-29T10:00','Orden de compra OC-0377 emitida'],['2026-10-16T12:00','Resuelto'],['2026-10-16T15:00','Usuario confirmó la solución']]),
+  c('F-024','IMP-01','No la detecta la computadora','Impresión','Asistente administrativo','2026-09-12T13:00','Cerrado',{orden:'OC-0369',monto:450,atencion:'Visita',solucion:'Reinstalación del controlador.',resuelto:'2026-09-26T10:00',confirmado:true},[['2026-09-12T13:00','Falla reportada'],['2026-09-26T10:00','Resuelto']]),
+  c('F-023','PC-02','Dropbox no sincroniza el informe de agosto','Software','Asistente administrativo','2026-09-02T16:10','Cerrado',{orden:'OC-0362',monto:500,atencion:'AnyDesk',autoriza:'(sin registro)',solucion:'Se volvió a vincular la cuenta de Dropbox.',resuelto:'2026-09-15T09:00',confirmado:false},[['2026-09-02T16:10','Falla reportada'],['2026-09-15T09:00','Resuelto']]),
+  c('F-022','PC-05','Teclado no responde','Hardware','Supervisor de ruta','2026-08-19T08:00','Cerrado',{orden:'OC-0350',monto:650,atencion:'Visita',solucion:'Se reemplazó el teclado.',resuelto:'2026-09-03T11:00',confirmado:true},[['2026-08-19T08:00','Falla reportada'],['2026-09-03T11:00','Resuelto']]),
+  c('F-021','PC-04','Muy lenta al iniciar','Software','Subgerente','2026-07-22T09:45','Cerrado',{orden:'OC-0341',monto:700,atencion:'Visita',solucion:'Limpieza de programas de inicio y actualización.',resuelto:'2026-08-05T14:00',confirmado:true},[['2026-07-22T09:45','Falla reportada'],['2026-08-05T14:00','Resuelto']]),
+  c('F-020','PC-03','No conecta con la plataforma GPS','Red','Analista de sistemas','2026-07-08T07:30','Cerrado',{orden:'OC-0333',monto:900,atencion:'Visita',solucion:'Se reconfiguró el firewall de Windows.',resuelto:'2026-07-21T10:00',confirmado:true},[['2026-07-08T07:30','Falla reportada'],['2026-07-21T10:00','Resuelto']])
+];
+
+// ---------- hallazgos de auditoría (seguimiento) ----------
+const hallazgos = [
+  {hallazgo:'No todos los equipos tienen UPS', gob:'DSS01 – DSS04', sol:'Colocarle UPS a todo equipo de IT', cumple:true, fecha:'2026-12-01T00:00'}
+];
+const fDia = iso=>{const d=new Date(iso);return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear();};
+
+function c(id,eq,desc,cat,quien,fecha,estado,ex,hist){
+  const e = equipos.find(x=>x.id===eq);
+  const o = {id,equipo:eq,desc,cat,quien,fecha,estado,prioridad:prioridadAuto(e,cat),
+    orden:null,monto:0,atencion:null,autoriza:null,solucion:null,resuelto:null,confirmado:false,cierreAuto:false,av:{},
+    hist:hist.map(h=>({f:h[0],t:h[1]}))};
+  if(ex){ if(ex.orden && ex.orden!=='—'){o.orden=ex.orden;} o.monto=ex.monto||0; Object.assign(o,{atencion:ex.atencion||null,autoriza:ex.autoriza||null,solucion:ex.solucion||null,resuelto:ex.resuelto||null,confirmado:!!ex.confirmado}); }
+  return o;
+}
+function prioridadAuto(e,cat){
+  if(e && e.critico) return 'Alta';
+  if(cat==='Red'||cat==='Cámaras') return 'Alta';
+  if(e && e.tipo==='Impresora') return 'Baja';
+  return 'Media';
+}
+
+// ---------- reglas de automatización ----------
+const reglas = [
+  {id:'R1', nombre:'Aviso de nueva falla', cuando:'Se registra un reporte', accion:'Avisa al asistente administrativo con el equipo y la prioridad calculada', canal:'WhatsApp', hallazgo:'A-04', on:true},
+  {id:'R2', nombre:'Envío de la orden al proveedor', cuando:'Se emite la orden de compra', accion:'Envía la orden y el detalle del caso a PC Solution', canal:'Correo', hallazgo:'A-03', on:true},
+  {id:'R3', nombre:'Recordatorio de plazo', cuando:'Pasa la mitad del tiempo acordado sin atención', accion:'Recuerda al asistente (si falta la orden) o a PC Solution (si falta la visita) el plazo que queda', canal:'WhatsApp', hallazgo:'A-03', on:true},
+  {id:'R4', nombre:'Escalamiento a gerencia', cuando:'Se vence el tiempo acordado', accion:'Avisa al gerente y deja el caso marcado como fuera de plazo', canal:'WhatsApp', hallazgo:'A-03', on:true},
+  {id:'R5', nombre:'Confirmación y cierre', cuando:'PC Solution marca el caso como resuelto', accion:'Pide confirmación a quien reportó; recuerda a las 48 h y cierra solo a las 72 h como «cerrado sin confirmación»', canal:'WhatsApp', hallazgo:'DSS02.06', on:true},
+  {id:'R6', nombre:'Alerta de acceso remoto', cuando:'Se registra una sesión AnyDesk', accion:'Avisa al gerente quién autorizó la sesión y para qué caso', canal:'Correo', hallazgo:'A-06', on:true},
+  {id:'R7', nombre:'Reporte mensual', cuando:'Día 1 de cada mes, 7:00 a. m.', accion:'Envía al gerente el resumen del mes anterior: fallas, tiempos, cumplimiento del proveedor y gasto', canal:'Correo', hallazgo:'A-03, A-10', on:true},
+  {id:'R8', nombre:'Recordatorio de respaldo', cuando:'Día 1 de cada mes', accion:'Pide hacer la segunda copia en disco externo; cada 3 meses, también la prueba de restauración', canal:'WhatsApp', hallazgo:'A-02', on:true},
+  {id:'R9', nombre:'Cambio de clave Wi-Fi', cuando:'Cada 3 meses (ene., abr., jul., oct.)', accion:'Recuerda cambiar la clave de la red de invitados', canal:'WhatsApp', hallazgo:'A-01', on:true},
+  {id:'R10', nombre:'Capacitación en seguridad', cuando:'Cada 6 meses (ene. y jul.)', accion:'Recuerda programar la charla y el simulacro de correo falso', canal:'Correo', hallazgo:'A-07', on:true}
+];
+const envios = []; // {f, regla, para, canal, texto, nuevo}
+let nuevos = 0;
+function enviar(rid, para, texto, f){
+  const r = reglas.find(x=>x.id===rid); if(!r || !r.on) return false;
+  envios.push({f:(f||ahora).toISOString(), regla:rid, para, canal:r.canal, texto, nuevo:true}); nuevos++;
+  return true;
+}
+function logAuto(k,f,t){k.hist.push({f:f.toISOString(),t,auto:true}); k.hist.sort((a,b)=>new Date(a.f)-new Date(b.f));}
+
+function revisarCasos(){
+  casos.forEach(k=>{
+    if(k.estado==='Cerrado' || k.estado==='Anulado') return;
+    const lim=SLA[k.prioridad], ini=new Date(k.fecha).getTime();
+    const h=horas(k.fecha,ahora);
+    if(['Nuevo','Orden emitida'].includes(k.estado) && h>=lim/2 && !k.av.mitad){
+      k.av.mitad=true; const f=new Date(ini+lim/2*36e5);
+      const para = k.estado==='Nuevo' ? 'Asistente administrativo' : 'PC Solution';
+      const txt = k.estado==='Nuevo' ? `${k.id} (${eqName(k.equipo)}) sigue sin orden de compra; quedan ${lim/2} h del tiempo acordado.` : `${k.id} (${eqName(k.equipo)}) sigue sin atención; quedan ${lim/2} h del tiempo acordado.`;
+      if(enviar('R3',para,txt,f)) logAuto(k,f,`Automático: recordatorio de plazo a ${para}`);
+    }
+    if(!k.resuelto && h>lim && !k.av.vencido){
+      k.av.vencido=true; const f=new Date(ini+lim*36e5);
+      if(enviar('R4','Gerente general',`${k.id} (${eqName(k.equipo)}, prioridad ${k.prioridad.toLowerCase()}) superó las ${lim} h acordadas. Estado: ${k.estado}.`,f)) logAuto(k,f,'Automático: escalado a gerencia por tiempo vencido');
+    }
+    if(k.estado==='Resuelto' && k.resuelto){
+      const hr=horas(k.resuelto,ahora), r0=new Date(k.resuelto).getTime();
+      if(hr>=48 && !k.av.c48){ k.av.c48=true; const f=new Date(r0+48*36e5); if(enviar('R5',k.quien,`Recordatorio: confirma si ${eqName(k.equipo)} ya funciona (${k.id}).`,f)) logAuto(k,f,'Automático: recordatorio de confirmación al usuario'); }
+      if(hr>=72 && !k.av.c72 && reglas.find(x=>x.id==='R5').on){ k.av.c72=true; const f=new Date(r0+72*36e5); k.estado='Cerrado'; k.cierreAuto=true; enviar('R5','Asistente administrativo',`${k.id} se cerró automáticamente: el usuario no confirmó en 72 h.`,f); logAuto(k,f,'Automático: cerrado sin confirmación del usuario (72 h)'); }
+    }
+  });
+}
+const MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+let ultimoCal = new Date('2026-11-01T00:00:00');
+function revisarCalendario(){
+  const d=new Date(ultimoCal); d.setHours(7,0,0,0); if(d<ultimoCal) d.setDate(d.getDate()+1);
+  while(d<=ahora){
+    if(d.getDate()===1){
+      const m=d.getMonth(); const pm=new Date(d.getFullYear(),m-1,1); const key=pm.getFullYear()+'-'+String(pm.getMonth()+1).padStart(2,'0');
+      const rep=casos.filter(k=>k.fecha.startsWith(key) && k.estado!=='Anulado');
+      const res=casos.filter(k=>k.resuelto && toKey(k.resuelto)===key);
+      const prom=res.length? res.reduce((s,k)=>s+horas(k.fecha,k.resuelto),0)/res.length : 0;
+      const ok=res.filter(k=>horas(k.fecha,k.resuelto)<=SLA[k.prioridad]).length;
+      const gasto=rep.reduce((s,k)=>s+(k.monto||0),0);
+      enviar('R7','Gerente general',`Reporte de ${MES[pm.getMonth()]}: ${rep.length} fallas reportadas, ${res.length} resueltas, tiempo promedio ${res.length?dur(prom):'—'}, ${res.length?Math.round(ok/res.length*100):0} % dentro del tiempo acordado, gasto ${L(gasto)}.`,new Date(d));
+      const trimestral = m%3===0;
+      enviar('R8','Asistente administrativo', trimestral ? 'Haz la segunda copia del mes en el disco externo y la prueba trimestral de restauración. Anota el resultado.' : 'Haz la segunda copia del mes (informes y rutas) en el disco externo.', new Date(d));
+      if(trimestral) enviar('R9','Asistente administrativo','Toca cambiar la clave de la red Wi-Fi de invitados.',new Date(d));
+      if(m%6===0) enviar('R10','Gerente general','Programa la charla semestral de seguridad y el simulacro de correo falso.',new Date(d));
+    }
+    d.setDate(d.getDate()+1);
+  }
+  ultimoCal=new Date(ahora);
+}
+function toKey(iso){const d=new Date(iso);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');}
+function motor(){revisarCasos(); revisarCalendario(); envios.sort((a,b)=>new Date(b.f)-new Date(a.f));}
+
+// ---------- utilidades ----------
+const $ = s=>document.querySelector(s);
+const esc = s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const fmt = iso=>{const d=new Date(iso);return d.toLocaleDateString('es-HN',{day:'2-digit',month:'short'})+' '+d.toLocaleTimeString('es-HN',{hour:'2-digit',minute:'2-digit'});};
+const horas = (a,b)=> (new Date(b)-new Date(a))/36e5;
+const dur = h=> h<48 ? Math.round(h)+' h' : (h/24).toFixed(1).replace('.0','')+' días';
+const L = n=>'L '+n.toLocaleString('es-HN');
+const stClass = {'Nuevo':'s-nuevo','Orden emitida':'s-orden','En atención':'s-atencion','Resuelto':'s-resuelto','Cerrado':'s-cerrado','Anulado':'s-anulado'};
+const pill = (t,cls)=>`<span class="pill ${cls}">${esc(t)}</span>`;
+const prPill = p=>pill(p,'p-'+p.toLowerCase());
+const stPill = s=>pill(s,stClass[s]);
+const chPill = ch=>pill(ch, ch==='WhatsApp'?'c-wa':'c-mail');
+function slaInfo(k){
+  const lim = SLA[k.prioridad];
+  if(k.resuelto){const h=horas(k.fecha,k.resuelto);return {h,dentro:h<=lim,txt:dur(h),cls:h<=lim?'sla-ok':'sla-bad'};}
+  const h=horas(k.fecha,ahora);
+  return {h,dentro:h<=lim,abierto:true,txt:dur(h)+(h>lim?' (vencido)':''),cls:h>lim?'sla-bad':'sla-run'};
+}
+function toast(msg){const t=$('#toast');t.textContent=msg;t.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(()=>t.hidden=true,3200);}
+const eqName = id=>{const e=equipos.find(x=>x.id===id);return e?e.nombre:id;};
+function log(k,t){k.hist.push({f:ahora.toISOString(),t});}
+
+// ---------- simulación de tiempo ----------
+function avanzar(h){
+  const antes=nuevos; envios.forEach(e=>e.nuevo=false);
+  ahora=new Date(ahora.getTime()+h*36e5); motor();
+  const n=nuevos-antes;
+  toast(n? `${n} ${n===1?'acción automática':'acciones automáticas'} en este periodo. Revisa la pestaña Automatizaciones.` : 'Sin acciones automáticas en este periodo.');
+  render();
+}
+$('#av1').onclick=()=>avanzar(24);
+$('#av7').onclick=()=>avanzar(24*7);
+
+// ---------- navegación ----------
+const TABS = {
+  asistente:[['casos','Bandeja de casos'],['reportar','Reportar falla'],['inventario','Inventario'],['auto','Automatizaciones'],['panel','Panel']],
+  gerente:[['panel','Panel'],['auto','Automatizaciones'],['casos','Casos'],['inventario','Inventario']],
+  personal:[['reportar','Reportar falla'],['mis','Mis reportes']],
+  proveedor:[['asignados','Casos asignados'],['avisos','Avisos recibidos']]
+};
+let rol='asistente', tab='casos', filtro={estado:'abiertos',prio:'todas'}, filtroLog='todas', preEq=null;
+function setRol(r){rol=r;tab=TABS[r][0][0];render();}
+function setTab(t){tab=t;render();}
+$('#rol').addEventListener('change',e=>setRol(e.target.value));
+
+function render(){
+  $('#fechaSim').textContent = ahora.toLocaleDateString('es-HN',{weekday:'short',day:'2-digit',month:'short',year:'numeric'})+' '+ahora.toLocaleTimeString('es-HN',{hour:'2-digit',minute:'2-digit'});
+  const nNuevos=envios.filter(e=>e.nuevo).length;
+  $('#tabs').innerHTML = TABS[rol].map(([k,n])=>`<button role="tab" aria-selected="${k===tab}" data-tab="${k}">${n}${k==='auto'&&nNuevos?`<span class="badge">${nNuevos}</span>`:''}</button>`).join('');
+  $('#tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
+  const v=$('#view');
+  ({panel:vPanel,casos:vCasos,reportar:vReportar,inventario:vInventario,mis:vMis,asignados:vAsignados,auto:vAuto,avisos:vAvisos})[tab](v);
+}
+
+// ---------- Panel ----------
+function vigentes(){ return casos.filter(k=>k.estado!=='Anulado'); }
+function vPanel(v){
+  const casos = vigentes();
+  const resueltos = casos.filter(k=>k.resuelto);
+  const abiertos = casos.filter(k=>!k.resuelto);
+  const prom = resueltos.reduce((s,k)=>s+horas(k.fecha,k.resuelto),0)/Math.max(1,resueltos.length);
+  const dentro = resueltos.filter(k=>slaInfo(k).dentro).length;
+  const gasto = casos.filter(k=>k.fecha>='2026-01-01').reduce((s,k)=>s+(k.monto||0),0);
+  const pcs = casos.filter(k=>k.orden);
+  const pcsR = pcs.filter(k=>k.resuelto);
+  const promPC = pcsR.reduce((s,k)=>s+horas(k.fecha,k.resuelto),0)/Math.max(1,pcsR.length);
+  const mk=[]; for(let i=4;i>=0;i--){const d=new Date(ahora.getFullYear(),ahora.getMonth()-i,1); mk.push(d);}
+  const porMes=mk.map(d=>casos.filter(k=>toKey(k.fecha)===toKey(d.toISOString())).length);
+  const max=Math.max(...porMes,1);
+  const porEq={}; casos.forEach(k=>porEq[k.equipo]=(porEq[k.equipo]||0)+1);
+  const top=Object.entries(porEq).sort((a,b)=>b[1]-a[1]).slice(0,5); const tmax=top[0][1];
+  const mesKey=toKey(ahora.toISOString());
+  const delMes=envios.filter(e=>toKey(e.f)===mesKey);
+  const cnt=id=>delMes.filter(e=>e.regla===id).length;
+  v.innerHTML=`
+  <h2>Panel de soporte</h2>
+  <p class="sub">Resumen para la gerencia. Se actualiza solo con cada caso, y el día 1 de cada mes llega por correo como reporte mensual.</p>
+  <div class="grid kpis">
+    <div class="card kpi"><div class="lab">Casos abiertos</div><div class="val">${abiertos.length}</div><div class="note">${abiertos.filter(k=>slaInfo(k).h>SLA[k.prioridad]).length} fuera del tiempo acordado</div></div>
+    <div class="card kpi"><div class="lab">Tiempo promedio de solución</div><div class="val">${dur(prom)}</div><div class="note">Meta propuesta: 24 a 72 h según prioridad</div></div>
+    <div class="card kpi"><div class="lab">Resueltos a tiempo</div><div class="val">${Math.round(dentro/Math.max(1,resueltos.length)*100)} %</div><div class="note">${dentro} de ${resueltos.length} casos resueltos</div></div>
+    <div class="card kpi"><div class="lab">Gasto en soporte 2026</div><div class="val">${L(gasto)}</div><div class="note">Suma de órdenes de compra</div></div>
+  </div>
+  <div class="grid two">
+    <div class="card"><h3>Fallas reportadas por mes</h3>
+      <div class="bars">${porMes.map(n=>`<div class="bar"><span class="v">${n}</span><div style="height:${n/max*100}%"></div></div>`).join('')}</div>
+      <div class="barl">${mk.map(d=>`<span>${MES[d.getMonth()].slice(0,3)}</span>`).join('')}</div>
+    </div>
+    <div class="card"><h3>Equipos con más fallas</h3>
+      ${top.map(([id,n])=>`<div class="hrow"><span><span class="code">${id}</span> ${esc(eqName(id))}</span><div class="track"><div class="fill" style="width:${n/tmax*100}%"></div></div><span class="n">${n}</span></div>`).join('')}
+    </div>
+    <div class="card"><h3>Desempeño de PC Solution</h3>
+      <dl class="meta">
+        <dt>Casos atendidos</dt><dd>${pcs.length}</dd>
+        <dt>Tiempo promedio</dt><dd class="${promPC>72?'sla-bad':'sla-ok'}">${dur(promPC)}</dd>
+        <dt>Tiempo acordado</dt><dd>24 h (alta) · 48 h (media) · 72 h (baja)</dd>
+        <dt>Sesiones AnyDesk</dt><dd>${casos.filter(k=>k.atencion==='AnyDesk').length} (${casos.filter(k=>k.atencion==='AnyDesk'&&(!k.autoriza||k.autoriza.startsWith('('))).length} sin autorización registrada)</dd>
+      </dl>
+      <p class="hint" style="margin-top:12px">Con estos datos la gerencia puede exigir los tiempos del contrato antes de renovarlo o cambiar de proveedor.</p>
+    </div>
+    <div class="card"><h3>Automatizaciones de ${MES[ahora.getMonth()]}</h3>
+      <dl class="meta">
+        <dt>Avisos enviados</dt><dd>${delMes.length}</dd>
+        <dt>Escalamientos</dt><dd class="${cnt('R4')?'sla-bad':''}">${cnt('R4')}</dd>
+        <dt>Recordatorios de plazo</dt><dd>${cnt('R3')}</dd>
+        <dt>Cierres automáticos</dt><dd>${casos.filter(k=>k.cierreAuto && toKey(k.hist[k.hist.length-1].f)===mesKey).length}</dd>
+      </dl>
+      <p class="hint" style="margin-top:12px">Ninguno de estos avisos requiere que alguien se acuerde de enviarlo.</p>
+    </div>
+    <div class="card"><h3>Casos sin confirmar por el usuario</h3>
+      ${casos.filter(k=>k.resuelto&&!k.confirmado).map(k=>`<div class="hrow" style="grid-template-columns:auto 1fr"><span class="code">${k.id}</span><span>${esc(k.desc)}${k.cierreAuto?' <small>(cerrado automáticamente)</small>':''}</span></div>`).join('')||'<p class="hint">Todos los casos resueltos fueron confirmados.</p>'}
+    </div>
+  </div>
+  ${vHallazgos()}`;
+  enlazarHallazgos(v);
+}
+
+// ---------- Seguimiento de hallazgos ----------
+function vHallazgos(){
+  const edita = rol==='asistente' || rol==='gerente';
+  const ok = hallazgos.filter(h=>h.cumple).length;
+  return `<div class="card" style="margin-top:12px">
+    <h3>Seguimiento de hallazgos de auditoría</h3>
+    <p class="hint" style="margin-bottom:12px">${ok} de ${hallazgos.length} hallazgos cumplidos.${edita?' Marca <b>Cumple</b> cuando la solución quede aplicada; la fecha se registra sola.':''}</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>#</th><th>Hallazgo encontrado</th><th>Gobernanza (COBIT)</th><th>Solución brindada</th><th>Cumple</th><th>Fecha</th></tr></thead>
+      <tbody>${hallazgos.map((h,i)=>`<tr>
+        <td class="code">H-${String(i+1).padStart(2,'0')}</td>
+        <td>${esc(h.hallazgo)}</td>
+        <td class="code">${esc(h.gob)}</td>
+        <td>${esc(h.sol)}</td>
+        <td><label class="sw"><input type="checkbox" data-h="${i}" ${h.cumple?'checked':''} ${edita?'':'disabled'} aria-label="Cumple: ${esc(h.hallazgo)}"><span class="t"></span></label></td>
+        <td>${h.cumple&&h.fecha?`<span class="sla-ok">${fDia(h.fecha)}</span>`:'<span class="sla-run">Pendiente</span>'}</td>
+      </tr>`).join('')}</tbody>
+    </table></div>
+    ${edita?`<form id="fHall" class="row2" style="margin-top:14px;align-items:end">
+      <label class="f">Hallazgo encontrado<input name="hallazgo" required placeholder="Ej.: No todos los equipos tienen UPS"></label>
+      <label class="f">Gobernanza (COBIT)<input name="gob" required placeholder="Ej.: DSS01 – DSS04"></label>
+      <label class="f">Solución brindada<input name="sol" required placeholder="Ej.: Colocarle UPS a todo equipo de IT"></label>
+      <div><button class="btn" type="submit">Agregar hallazgo</button></div>
+    </form>`:''}
+  </div>`;
+}
+function enlazarHallazgos(v){
+  v.querySelectorAll('input[data-h]').forEach(cb=>cb.onchange=()=>{
+    const h=hallazgos[+cb.dataset.h]; h.cumple=cb.checked; h.fecha=cb.checked?ahora.toISOString():null;
+    toast(cb.checked?'Hallazgo marcado como cumplido.':'Hallazgo marcado como pendiente.'); render();
+  });
+  const f=v.querySelector('#fHall'); if(!f) return;
+  f.onsubmit=e=>{
+    e.preventDefault(); const d=new FormData(f);
+    hallazgos.push({hallazgo:d.get('hallazgo').trim(), gob:d.get('gob').trim(), sol:d.get('sol').trim(), cumple:false, fecha:null});
+    toast('Hallazgo agregado.'); render();
+  };
+}
+
+// ---------- Automatizaciones ----------
+function listaEnvios(lista){
+  if(!lista.length) return '<p class="empty">Todavía no hay envíos. Usa «Avanzar 1 semana» para ver cómo se disparan.</p>';
+  return lista.map(e=>{const r=reglas.find(x=>x.id===e.regla);return `<div class="logrow ${e.nuevo?'new':''}"><time>${fmt(e.f)}</time><span class="code">${e.regla}</span><div><div>${esc(e.texto)}</div><div class="para">Para: ${esc(e.para)} · ${chPill(e.canal)} · ${esc(r.nombre)}</div></div></div>`;}).join('');
+}
+function vAuto(v){
+  const lista = filtroLog==='todas' ? envios : envios.filter(e=>e.regla===filtroLog);
+  v.innerHTML=`<h2>Automatizaciones</h2>
+  <p class="sub">El sistema revisa los casos y el calendario cada hora y envía los avisos solo. Así nadie tiene que acordarse de dar seguimiento al proveedor, pedir confirmaciones o hacer el reporte del mes. Cada regla responde a un hallazgo de la auditoría.</p>
+  <div class="flow">
+    <div><b>1. Disparador</b>Un evento (nuevo reporte, orden emitida) o una hora del calendario</div>
+    <div><b>2. Condición</b>¿Pasó la mitad del plazo? ¿Se venció? ¿Es día 1 del mes?</div>
+    <div><b>3. Acción</b>Envía el aviso por WhatsApp o correo y lo anota en el historial del caso</div>
+    <div><b>4. Registro</b>Todo queda guardado como evidencia para la auditoría</div>
+  </div>
+  <div class="tablewrap"><table><thead><tr><th>Regla</th><th>Cuándo se activa</th><th>Qué hace</th><th>Canal</th><th>Hallazgo</th><th>Activa</th></tr></thead><tbody>
+  ${reglas.map(r=>`<tr><td><span class="code">${r.id}</span><br><b>${esc(r.nombre)}</b></td><td>${esc(r.cuando)}</td><td>${esc(r.accion)}</td><td>${chPill(r.canal)}</td><td class="code">${esc(r.hallazgo)}</td><td><label class="sw" for="sw-${r.id}"><input type="checkbox" id="sw-${r.id}" data-r="${r.id}" ${r.on?'checked':''} ${rol!=='asistente'&&rol!=='gerente'?'disabled':''}><span class="t"></span><span>${r.on?'Sí':'No'}</span></label></td></tr>`).join('')}
+  </tbody></table></div>
+  <h2 style="font-size:17px">Registro de envíos automáticos</h2>
+  <div class="filters"><select id="fLog" aria-label="Filtrar por regla"><option value="todas">Todas las reglas</option>${reglas.map(r=>`<option value="${r.id}" ${filtroLog===r.id?'selected':''}>${r.id} · ${esc(r.nombre)}</option>`).join('')}</select></div>
+  <div class="card">${listaEnvios(lista.slice(0,50))}</div>`;
+  v.querySelectorAll('.sw input').forEach(i=>i.onchange=()=>{const r=reglas.find(x=>x.id===i.dataset.r);r.on=i.checked;toast(`${r.nombre}: ${r.on?'activada':'desactivada'}`);render();});
+  $('#fLog').onchange=e=>{filtroLog=e.target.value;render();};
+}
+function vAvisos(v){
+  v.innerHTML=`<h2>Avisos recibidos</h2><p class="sub">Lo que el sistema le envía automáticamente a PC Solution: órdenes de compra y recordatorios de plazo.</p><div class="card">${listaEnvios(envios.filter(e=>e.para==='PC Solution'))}</div>`;
+}
+
+// ---------- Casos ----------
+function tablaCasos(lista){
+  if(!lista.length) return '<div class="tablewrap"><p class="empty">No hay casos con estos filtros.</p></div>';
+  return `<div class="tablewrap"><table><thead><tr><th>Caso</th><th>Equipo</th><th>Falla</th><th>Prioridad</th><th>Estado</th><th>Reportado</th><th>Tiempo</th></tr></thead><tbody>
+  ${lista.map(k=>{const s=slaInfo(k);return `<tr class="click" data-id="${k.id}" tabindex="0"><td class="code">${k.id}</td><td><span class="code">${k.equipo}</span><br><small>${esc(eqName(k.equipo))}</small></td><td>${esc(k.desc)}</td><td>${prPill(k.prioridad)}</td><td>${stPill(k.estado)}${k.av.vencido&&!k.resuelto?'<br><small class="sla-bad">Escalado</small>':''}</td><td>${fmt(k.fecha)}</td><td class="${s.cls}">${s.txt}</td></tr>`;}).join('')}
+  </tbody></table></div>`;
+}
+function bindRows(v){v.querySelectorAll('tr.click').forEach(r=>{r.onclick=()=>abrir(r.dataset.id);r.onkeydown=e=>{if(e.key==='Enter')abrir(r.dataset.id);};});}
+function vCasos(v){
+  let lista=[...casos];
+  if(filtro.estado==='abiertos') lista=lista.filter(k=>!['Cerrado','Anulado'].includes(k.estado));
+  else if(filtro.estado!=='todos') lista=lista.filter(k=>k.estado===filtro.estado);
+  if(filtro.prio!=='todas') lista=lista.filter(k=>k.prioridad===filtro.prio);
+  v.innerHTML=`<h2>${rol==='gerente'?'Casos':'Bandeja de casos'}</h2>
+  <p class="sub">Todas las fallas en un solo lugar. La prioridad se asigna sola según el equipo: los equipos críticos (informe mensual, rutas, cámaras e internet) son prioridad alta. Los casos vencidos se escalan solos a gerencia.</p>
+  <div class="filters">
+    <select id="fEstado" aria-label="Filtrar por estado">
+      ${[['abiertos','Abiertos'],['todos','Todos'],['Nuevo','Nuevos'],['Orden emitida','Con orden emitida'],['En atención','En atención'],['Resuelto','Resueltos sin confirmar'],['Cerrado','Cerrados'],['Anulado','Anulados']].map(([a,b])=>`<option value="${a}" ${filtro.estado===a?'selected':''}>${b}</option>`).join('')}
+    </select>
+    <select id="fPrio" aria-label="Filtrar por prioridad">${['todas','Alta','Media','Baja'].map(p=>`<option value="${p}" ${filtro.prio===p?'selected':''}>${p==='todas'?'Todas las prioridades':'Prioridad '+p.toLowerCase()}</option>`).join('')}</select>
+  </div>
+  ${tablaCasos(lista)}
+  <div class="legend"><span class="sla-ok">Verde: dentro del tiempo acordado</span><span class="sla-run">Ámbar: abierto, en plazo</span><span class="sla-bad">Rojo: fuera de plazo</span></div>`;
+  $('#fEstado').onchange=e=>{filtro.estado=e.target.value;render();};
+  $('#fPrio').onchange=e=>{filtro.prio=e.target.value;render();};
+  bindRows(v);
+}
+function vMis(v){
+  const mios=casos.filter(k=>k.quien==='Subgerente');
+  v.innerHTML=`<h2>Mis reportes</h2><p class="sub">Ejemplo con los reportes del Subgerente. Cuando PC Solution marca un caso como resuelto, el sistema le pide confirmar por WhatsApp.</p>${tablaCasos(mios)}`;
+  bindRows(v);
+}
+function vAsignados(v){
+  const lista=casos.filter(k=>['Orden emitida','En atención'].includes(k.estado));
+  v.innerHTML=`<h2>Casos asignados a PC Solution</h2><p class="sub">El proveedor recibe la orden automáticamente por correo y solo ve los casos con orden de compra. Debe registrar cómo atendió (visita o AnyDesk) y la solución aplicada.</p>${tablaCasos(lista)}`;
+  bindRows(v);
+}
+
+// ---------- Detalle ----------
+function abrir(id){
+  const k=casos.find(x=>x.id===id); const e=equipos.find(x=>x.id===k.equipo); const s=slaInfo(k);
+  const d=$('#drawer'); d.hidden=false;
+  d.innerHTML=`<div class="overlay" id="ov"><aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="dt">
+    <div class="hd"><div><div class="code">${k.id}</div><h3 id="dt">${esc(k.desc)}</h3></div><button class="x" id="cerrar" aria-label="Cerrar">×</button></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">${prPill(k.prioridad)} ${stPill(k.estado)} ${e.critico?'<span class="crit">Equipo crítico</span>':''}</div>
+    <dl class="meta">
+      <dt>Equipo</dt><dd><span class="code">${e.id}</span> ${esc(e.nombre)} · ${esc(e.ubic)}</dd>
+      ${e.uso?`<dt>Uso</dt><dd>${esc(e.uso)}</dd>`:''}
+      <dt>Categoría</dt><dd>${esc(k.cat)}</dd>
+      <dt>Reportó</dt><dd>${esc(k.quien)}</dd>
+      <dt>Fecha</dt><dd>${fmt(k.fecha)}</dd>
+      <dt>Tiempo</dt><dd class="${s.cls}">${s.txt} · acordado ${SLA[k.prioridad]} h</dd>
+      ${k.orden?`<dt>Orden de compra</dt><dd class="code">${k.orden} · ${L(k.monto)}</dd>`:''}
+      ${k.atencion?`<dt>Atención</dt><dd>${k.atencion}${k.atencion==='AnyDesk'?` · autorizó: ${esc(k.autoriza||'(sin registro)')}`:''}</dd>`:''}
+      ${k.solucion?`<dt>Solución</dt><dd>${esc(k.solucion)}</dd>`:''}
+      ${k.cierreAuto?'<dt>Cierre</dt><dd>Automático, sin confirmación del usuario</dd>':''}
+      ${k.anulado?`<dt>Anulado</dt><dd>${esc(k.anulado.motivo)} · por ${esc(k.anulado.quien)}</dd>`:''}
+    </dl>
+    ${acciones(k)}
+    <div><h4 style="margin:0 0 10px;font-size:14px">Historial</h4><div class="timeline">${k.hist.map(h=>`<div class="${h.auto?'auto':''}"><time>${fmt(h.f)}</time>${esc(h.t)}</div>`).join('')}</div>
+    <p class="hint" style="margin-top:10px">Los puntos azules son acciones automáticas del sistema.</p></div>
+  </aside></div>`;
+  $('#cerrar').onclick=cerrar; $('#ov').onclick=ev=>{if(ev.target.id==='ov')cerrar();};
+  document.onkeydown=ev=>{if(ev.key==='Escape')cerrar();};
+  bindAcciones(k);
+  $('#cerrar').focus();
+}
+function cerrar(){$('#drawer').hidden=true;$('#drawer').innerHTML='';document.onkeydown=null;}
+function acciones(k){
+  let html = accionesBase(k);
+  if(rol==='asistente' && !['Cerrado','Anulado'].includes(k.estado)) html += `<div class="actions"><h4>Anular caso</h4>
+    <p class="hint">Los casos no se borran: quedan anulados en el historial como evidencia de auditoría y dejan de contar en los indicadores y en los avisos automáticos.</p>
+    <label class="f" for="aMotivo">Motivo<select id="aMotivo"><option>Reporte duplicado</option><option>Reportado por error</option><option>No es una falla de TI</option><option>Caso de prueba</option></select></label>
+    <div><button class="btn ghost" id="aAnular">Anular caso</button></div></div>`;
+  return html;
+}
+function accionesBase(k){
+  if(rol==='asistente' && k.estado==='Nuevo') return `<div class="actions"><h4>Emitir orden de compra a PC Solution</h4>
+    <div class="row2"><label class="f" for="aPrio">Prioridad<select id="aPrio">${['Alta','Media','Baja'].map(p=>`<option ${p===k.prioridad?'selected':''}>${p}</option>`).join('')}</select></label>
+    <label class="f" for="aMonto">Monto estimado (L)<input id="aMonto" type="number" min="0" step="50" value="500"></label></div>
+    <button class="btn" id="aEmitir">Emitir orden y enviar al proveedor</button>
+    <p class="hint">Al emitirla, el sistema envía la orden por correo a PC Solution (regla R2).</p></div>`;
+  if(rol==='proveedor' && k.estado==='Orden emitida') return `<div class="actions"><h4>Registrar atención</h4>
+    <label class="f" for="pTipo">Tipo de atención<select id="pTipo"><option>Visita</option><option>AnyDesk</option></select></label>
+    <label class="f" for="pAut" id="pAutL" hidden>¿Quién autorizó la sesión remota?<small>Obligatorio para AnyDesk; el gerente recibe un aviso (regla R6)</small><input id="pAut" placeholder="Nombre de quien autorizó"></label>
+    <button class="btn" id="pIniciar">Iniciar atención</button></div>`;
+  if(rol==='proveedor' && k.estado==='En atención') return `<div class="actions"><h4>Marcar como resuelto</h4>
+    <label class="f" for="pSol">Solución aplicada<textarea id="pSol" rows="3" placeholder="Qué se hizo para resolver la falla"></textarea></label>
+    <button class="btn" id="pResolver">Marcar resuelto</button>
+    <p class="hint">El sistema le pedirá confirmación a quien reportó (regla R5).</p></div>`;
+  if((rol==='personal'||rol==='asistente') && k.estado==='Resuelto') return `<div class="actions"><h4>Confirmar la solución</h4>
+    <p class="hint">Si nadie confirma, el sistema recuerda a las 48 h y cierra el caso solo a las 72 h.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="uOk">Sí, funciona</button><button class="btn ghost" id="uNo">Sigue fallando</button></div></div>`;
+  if(rol==='gerente') return '<p class="hint">Vista de consulta. Si el caso se vence, el sistema le avisa automáticamente por WhatsApp.</p>';
+  return '';
+}
+function bindAcciones(k){
+  const on=(id,fn)=>{const el=document.getElementById(id); if(el) el.onclick=fn;};
+  on('aEmitir',()=>{const n='OC-0'+(413+casos.filter(x=>x.orden).length);k.prioridad=$('#aPrio').value;k.orden=n;k.monto=Number($('#aMonto').value)||0;k.estado='Orden emitida';log(k,`Orden de compra ${n} emitida`);
+    if(enviar('R2','PC Solution',`Nueva orden ${n} para ${k.id}: ${k.desc} (${eqName(k.equipo)}). Prioridad ${k.prioridad.toLowerCase()}: atender en ${SLA[k.prioridad]} h.`)) logAuto(k,ahora,'Automático: orden enviada por correo a PC Solution');
+    toast(`Orden ${n} emitida y enviada a PC Solution`);abrir(k.id);render();});
+  const tipo=$('#pTipo'); if(tipo) tipo.onchange=()=>{$('#pAutL').hidden=tipo.value!=='AnyDesk';};
+  on('pIniciar',()=>{const t=$('#pTipo').value; const a=($('#pAut')||{}).value?.trim();
+    if(t==='AnyDesk'&&!a){toast('Escribe quién autorizó la sesión remota');$('#pAut').focus();return;}
+    k.atencion=t;k.autoriza=t==='AnyDesk'?a:null;k.estado='En atención';log(k,t==='AnyDesk'?`Sesión AnyDesk autorizada por ${a}`:'PC Solution inició atención (visita)');
+    if(t==='AnyDesk' && enviar('R6','Gerente general',`PC Solution abrió una sesión AnyDesk para ${k.id} (${eqName(k.equipo)}). Autorizó: ${a}.`)) logAuto(k,ahora,'Automático: aviso de acceso remoto al gerente');
+    toast('Atención registrada');abrir(k.id);render();});
+  on('pResolver',()=>{const s=$('#pSol').value.trim(); if(!s){toast('Describe la solución aplicada');$('#pSol').focus();return;}
+    k.solucion=s;k.resuelto=ahora.toISOString();k.estado='Resuelto';log(k,'Marcado como resuelto por PC Solution');
+    if(enviar('R5',k.quien,`PC Solution marcó como resuelto ${k.id} (${eqName(k.equipo)}). ¿Ya funciona? Responde Sí o No.`)) logAuto(k,ahora,`Automático: se pidió confirmación a ${k.quien}`);
+    toast('Caso resuelto; se pidió confirmación al usuario');abrir(k.id);render();});
+  on('aAnular',()=>{const m=$('#aMotivo').value; k.estado='Anulado'; k.anulado={motivo:m,quien:'Asistente administrativo'}; log(k,`Caso anulado por el asistente administrativo. Motivo: ${m}`); toast(`${k.id} anulado: ${m}`); abrir(k.id); render();});
+  on('uOk',()=>{k.confirmado=true;k.estado='Cerrado';log(k,'Usuario confirmó la solución');toast('Caso cerrado');abrir(k.id);render();});
+  on('uNo',()=>{k.resuelto=null;k.solucion=null;k.av.c48=false;k.av.c72=false;k.estado='En atención';log(k,'Usuario indicó que sigue fallando; el caso vuelve a PC Solution');toast('Caso reabierto');abrir(k.id);render();});
+}
+
+// ---------- Reportar ----------
+function vReportar(v){
+  v.innerHTML=`<h2>Reportar una falla</h2>
+  <p class="sub">Reemplaza el mensaje de WhatsApp. Toma menos de un minuto: el sistema calcula la prioridad, registra el caso y avisa solo al asistente administrativo.</p>
+  <div class="qr" style="max-width:640px;margin-bottom:16px">${qrSvg()}<span>Cada equipo lleva pegado un código QR. Al escanearlo con el celular se abre este formulario con el equipo ya seleccionado.</span></div>
+  <form class="stack" id="fRep" novalidate>
+    <div class="row2">
+      <label class="f" for="rEq">Equipo<select id="rEq" required><option value="">Selecciona el equipo</option>${equipos.map(e=>`<option value="${e.id}">${e.id} · ${esc(e.nombre)} (${esc(e.ubic)})</option>`).join('')}</select></label>
+      <label class="f" for="rCat">Tipo de falla<select id="rCat">${['Hardware','Software','Red','Impresión','Cámaras'].map(x=>`<option>${x}</option>`).join('')}</select></label>
+    </div>
+    <label class="f" for="rDesc">¿Qué pasa?<small>Describe la falla con tus palabras</small><textarea id="rDesc" rows="3" required placeholder="Ej.: la computadora no enciende desde esta mañana"></textarea></label>
+    <label class="f" for="rQuien">Tu nombre o puesto<input id="rQuien" required placeholder="Ej.: Supervisor de ruta 3"></label>
+    <p class="hint" id="rPrio">La prioridad se calcula al elegir el equipo.</p>
+    <div><button class="btn" type="submit">Enviar reporte</button></div>
+  </form>`;
+  const upd=()=>{const e=equipos.find(x=>x.id===$('#rEq').value); if(!e){$('#rPrio').textContent='La prioridad se calcula al elegir el equipo.';return;} const p=prioridadAuto(e,$('#rCat').value); $('#rPrio').innerHTML=`Prioridad asignada: ${prPill(p)} · tiempo acordado ${SLA[p]} h${e.critico?' · equipo crítico':''}`;};
+  $('#rEq').onchange=upd; $('#rCat').onchange=upd;
+  if(preEq){ $('#rEq').value=preEq; upd(); const q=document.querySelector('.qr span'); if(q) q.innerHTML=`<b>Abriste este formulario con el QR del equipo ${esc(preEq)}.</b> El equipo ya está seleccionado: solo describe la falla y envía.`; }
+  $('#fRep').onsubmit=ev=>{ev.preventDefault();
+    const eq=$('#rEq').value,desc=$('#rDesc').value.trim(),quien=$('#rQuien').value.trim();
+    if(!eq||!desc||!quien){toast('Completa el equipo, la descripción y tu nombre');return;}
+    const num=Math.max(...casos.map(k=>+k.id.slice(2)))+1; const id='F-0'+num;
+    const e=equipos.find(x=>x.id===eq); const p=prioridadAuto(e,$('#rCat').value);
+    const k={id,equipo:eq,desc,cat:$('#rCat').value,quien,fecha:ahora.toISOString(),estado:'Nuevo',prioridad:p,orden:null,monto:0,atencion:null,autoriza:null,solucion:null,resuelto:null,confirmado:false,cierreAuto:false,av:{},hist:[{f:ahora.toISOString(),t:'Falla reportada'}]};
+    casos.unshift(k);
+    if(enviar('R1','Asistente administrativo',`Nueva falla ${id}: ${desc} (${eqName(eq)}). Prioridad ${p.toLowerCase()}, atender en ${SLA[p]} h. Reportó: ${quien}.`)) logAuto(k,ahora,'Automático: aviso por WhatsApp al asistente administrativo');
+    toast(`Reporte ${id} registrado; el asistente ya recibió el aviso`); ev.target.reset(); preEq=null; upd(); render();
+  };
+}
+function qrSvg(){let s='';const p=[1,1,1,0,1,0,1,1,1,1,0,1,1,0,1,1,0,1,1,1,1,0,1,0,1,1,1,0,0,1,1,1,0,1,0,0,1,0,0,1,0,1,1,0,1,1,1,1,0,1,1,0,1,0,1,1,1,0,0,1,1,1,0,1,1,1,1,0,1,0,1,1,1,1,1,0,1,0,1,1,1];for(let i=0;i<81;i++)if(p[i])s+=`<rect x="${i%9*7}" y="${Math.floor(i/9)*7}" width="7" height="7"/>`;return `<svg viewBox="0 0 63 63" aria-hidden="true" style="fill:var(--fg);background:var(--surface);padding:4px;border-radius:6px">${s}</svg>`;}
+
+// ---------- Inventario ----------
+function vInventario(v){
+  v.innerHTML=`<h2>Inventario de equipos</h2>
+  <p class="sub">Reemplaza el inventario manual. El conteo de fallas se actualiza solo con cada caso, para planificar reemplazos.</p>
+  <div class="tablewrap"><table><thead><tr><th>Código</th><th>Equipo</th><th>Ubicación / responsable</th><th>Software</th><th>Compra</th><th>Fallas</th></tr></thead><tbody>
+  ${equipos.map(e=>{const n=casos.filter(k=>k.equipo===e.id).length;
+    return `<tr><td class="code">${e.id}</td><td>${esc(e.nombre)}<br><small>${esc(e.tipo)}${e.so?' · '+esc(e.so):''}</small>${e.critico?'<br><span class="crit">Crítico</span>':''}</td><td>${esc(e.ubic)}<br><small>${esc(e.resp)}</small></td><td>${(e.sw||[]).map(x=>x.includes('sin licencia')?`<span class="pill p-alta">${esc(x)}</span>`:esc(x)).join(', ')||'—'}</td><td>${e.compra}</td><td class="code">${n}</td></tr>`;}).join('')}
+  </tbody></table></div>
+  <p class="hint" style="margin-top:10px">El programa marca el software sin licencia que se encuentre en las revisiones, como WinRAR en la PC-04.</p>`;
+}
+
+// Al cargar: el motor procesa lo ocurrido desde el 1 de noviembre
+motor(); envios.forEach(e=>e.nuevo=false); nuevos=0;
+// Enlace desde un QR: #PC-02 abre el formulario con ese equipo; #reportar abre el formulario general
+function ruta(){
+  const h=decodeURIComponent((location.hash||'').slice(1)).toUpperCase(); if(!h) return false;
+  if(h==='REPORTAR'){ preEq=null; } else { const e=equipos.find(x=>x.id===h); if(!e) return false; preEq=e.id; }
+  rol='personal'; $('#rol').value='personal'; tab='reportar'; render(); return true;
+}
+window.addEventListener('hashchange',ruta);
+if(!ruta()) render();
+})();
+</script>
+</body>
+</html>

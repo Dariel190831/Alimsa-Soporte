@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Alimsa Soporte</title>
+<meta name="theme-color" content="#0F6B5C">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icono.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icono-apple-180.png">
+<meta name="apple-mobile-web-app-title" content="Alimsa">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="stylesheet" href="/styles.css">
+<script>/* guarda el permiso de instalación aunque llegue antes que app.js */window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__bip=e;});</script>
+</head>
+<body>
+<header class="top" id="hdr" hidden></header>
+<main class="wrap" id="main"><section id="view"><p class="empty">Cargando…</p></section></main>
+<div id="drawer" hidden></div>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<script src="/qr.js"></script>
+<script src="/categorias.js"></script>
+<script src="/auditoria.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
