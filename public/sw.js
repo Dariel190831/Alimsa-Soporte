@@ -1,6 +1,6 @@
 // Service worker de Alimsa Soporte: permite instalar la app y recibir notificaciones
-const VERSION = 'alimsa-v13';
-const BASE = ['/', '/index.html', '/styles.css', '/app.js', '/qr.js', '/categorias.js', '/auditoria.js', '/manifest.webmanifest', '/icono.svg', '/icono-192.png', '/icono-512.png'];
+const VERSION = 'alimsa-v14';
+const BASE = ['/', '/index.html', '/styles.css', '/app.js', '/qr.js', '/categorias.js', '/auditoria.js', '/manifest.webmanifest', '/icono2.svg', '/icono2-192.png', '/icono2-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(BASE)).then(() => self.skipWaiting()));
@@ -20,7 +20,7 @@ self.addEventListener('fetch', e => {
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data.json(); } catch { d = { texto: e.data ? e.data.text() : '' }; }
   e.waitUntil(self.registration.showNotification(d.titulo || 'Alimsa Soporte', {
-    body: d.texto || '', icon: '/icono-192.png', badge: '/icono-badge.png',
+    body: d.texto || '', icon: '/icono2-192.png', badge: '/icono2-badge.png',
     tag: d.caso || undefined, renotify: !!d.caso, data: { url: d.caso ? '/#caso=' + encodeURIComponent(d.caso) : '/' }
   }));
 });
