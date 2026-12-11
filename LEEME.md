@@ -29,16 +29,18 @@ La contraseña inicial está en `config.json` (`clave_inicial`), que **no se sub
 
 | Usuario | Rol | Qué puede hacer |
 |---|---|---|
-| `auditor` | Auditor | Hallazgos, evidencias, informe, bitácora, consulta de todo |
-| `gerente` | Gerente general | Panel, hallazgos, bitácora, anular casos, reglas, usuarios |
-| `asistente` | Asistente administrativo | Bandeja de casos, órdenes de compra, inventario, reglas, usuarios |
+| `auditor` | Auditor | Todo el programa de auditoría (plan, controles, hallazgos, riesgos, plan de acción, dictamen e informe final); casos, inventario, reportes, automatizaciones, usuarios y bitácora **solo en lectura** |
+| `gerente` | Gerente general | Panel, casos, anular casos, inventario, reglas, bitácora, usuarios; su parte del plan de acción |
+| `asistente` | Asistente administrativo | Bandeja de casos, órdenes de compra, inventario, reglas; su parte del plan de acción |
 | `subgerente`, `sistemas` | Personal de oficina | Reportar fallas y confirmar soluciones |
 | `pcsolution` | Proveedor | Ver casos con orden, registrar atención y solución |
 
+**Perfiles separados.** La empresa (gerente y asistente) gestiona TI; el auditor audita. La gente de Alimsa no ve los papeles de trabajo de la auditoría: en la pestaña **Plan de acción** ve las acciones recomendadas, avanza su estado y anota la evidencia, y cuando el auditor emite el dictamen aparece ahí el **informe final**. El auditor consulta los datos de TI como evidencia, pero no los modifica.
+
 Cada persona debe tener su propio usuario, así la bitácora registra quién hizo cada cosa. No compartan cuentas. Hay dos formas de crear usuarios:
 
-- **Crear cuenta** (en la pantalla de entrada): la persona escribe su nombre, usuario, área de trabajo y contraseña. La cuenta queda **pendiente** hasta que el gerente, el auditor o el asistente la aprueben en la pestaña **Usuarios** y le asignen un rol. Quienes pueden aprobar reciben un aviso (regla R12).
-- **Nuevo usuario** (pestaña Usuarios): un administrador la crea directamente con una contraseña inicial, que la persona cambia al entrar.
+- **Crear cuenta** (en la pantalla de entrada): la persona escribe su nombre, usuario, área de trabajo y contraseña. La cuenta queda **pendiente** hasta que el gerente la apruebe en la pestaña **Usuarios** y le asigne un rol. El gerente recibe un aviso (regla R12).
+- **Nuevo usuario** (pestaña Usuarios): el gerente la crea directamente con una contraseña inicial, que la persona cambia al entrar.
 
 Áreas de trabajo disponibles: Gerencia, Subgerencia, Administración, Sistemas, Supervisión, Operaciones, Auditoría, Proveedor externo y Otra.
 

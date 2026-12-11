@@ -24,7 +24,11 @@ const fondo = p => { const s = als.getStore(); if (s) s.waitUntil(p.catch(e => c
 
 const ROLES = { asistente: 'Asistente administrativo', gerente: 'Gerente general', auditor: 'Auditor', personal: 'Personal de oficina', proveedor: 'Proveedor (PC Solution)' };
 const ADMIN = ['asistente', 'gerente', 'auditor'];
-const VE_USR = ['gerente', 'auditor']; // quién ve y administra los usuarios (administración no)
+// Perfiles separados: la empresa (asistente y gerente) gestiona TI; el auditor audita y consulta todo en solo lectura.
+const GESTION = ['asistente', 'gerente']; // quién modifica los datos de TI de la empresa
+const VE_USR = ['gerente', 'auditor']; // quién ve la lista de usuarios (el auditor, como evidencia de accesos)
+const ADM_USR = ['gerente']; // quién crea, aprueba y modifica usuarios
+const AUD_EDIT = ['auditor']; // quién registra y modifica la auditoría
 const CATS = ['Hardware', 'Software', 'Red', 'Impresión', 'Cámaras'];
 const CATS_VEH = CAT.FALLAS_VEH;
 const esVeh = k => k.ambito === 'veh';
@@ -354,7 +358,7 @@ R('POST', '/api/login', 'publico', async ({ body, ip, cab }) => {
   if (it.hasta > Date.now()) throw E(429, 'Demasiados intentos fallidos. Espera 5 minutos.');
   const u = await one('SELECT * FROM usuarios WHERE usuario=?', usuario);
   const valida = u ? await verClave(clave, u.hash) : false;
-  if (u && u.solicitud && valida) throw E(400, 'Tu cuenta está pendiente de aprobación. Avisa al gerente, al auditor o al asistente administrativo.');
+  if (u && u.solicitud && valida) throw E(400, 'Tu cuenta está pendiente de aprobación. Avisa al gerente general.');
   if (!u || !u.activo || !valida) {
     it.n++; if (it.n >= 5) { it.hasta = Date.now() + 5 * 60e3; it.n = 0; } await limGuardar(key, it);
     await bit({ nombre: 'Intento de acceso', usuario: usuario || '—', rol: '—' }, 'Inicio de sesión fallido', 'usuario', usuario, '', ip);
@@ -383,10 +387,10 @@ R('POST', '/api/registro', 'publico', async ({ body, ip }) => {
     usuario, nombre, 'personal', await hashClave(clave), area, ahoraISO());
   recientes.push(Date.now()); await limGuardar(key, { lista: recientes });
   await bit({ nombre, usuario, rol: '—' }, 'Solicitó una cuenta', 'usuario', usuario, { area }, ip);
-  await aviso('R12', { roles: VE_USR }, `${nombre} (${area}) solicitó una cuenta con el usuario «${usuario}». Apruébala en la pestaña Usuarios.`);
-  return { msg: 'Solicitud enviada. Podrás entrar cuando el gerente o el auditor aprueben tu cuenta.' };
+  await aviso('R12', { roles: ADM_USR }, `${nombre} (${area}) solicitó una cuenta con el usuario «${usuario}». Apruébala en la pestaña Usuarios.`);
+  return { msg: 'Solicitud enviada. Podrás entrar cuando el gerente apruebe tu cuenta.' };
 });
-R('POST', '/api/usuarios/:id/solicitud', VE_USR, async ({ u, body, params, ip }) => {
+R('POST', '/api/usuarios/:id/solicitud', ADM_USR, async ({ u, body, params, ip }) => {
   const x = await one('SELECT * FROM usuarios WHERE id=? AND solicitud=1', Number(params[0]));
   if (!x) throw E(404, 'Solicitud no encontrada o ya atendida');
   if (!body.aprobar) {
@@ -462,6 +466,9 @@ R('GET', '/api/datos', 'auth', async ({ u }) => {
     ]);
     d.avisos = av.results; d.hallazgos = await listaHallazgos(); d.usuarios = VE_USR.includes(u.rol) ? us.results : []; d.areas = AREAS; d.ejemplos = ej.results[0].n;
     d.aud = await datosAud();
+    // La empresa no ve los papeles de trabajo: solo su plan de acción y, cuando el auditor emite el dictamen, el informe final
+    if (!AUD_EDIT.includes(u.rol) && d.aud.dictamen.estado !== 'Emitido') d.aud = { items: d.aud.items.filter(x => x.tipo === 'accion'), plan: {}, conclusion: {}, dictamen: {} };
+    if (!AUD_EDIT.includes(u.rol)) d.hallazgos = d.hallazgos.map(h => ({ ...h, evid: [] }));
   } else if (u.rol === 'proveedor') {
     d.avisos = await all('SELECT a.* FROM avisos a JOIN notif n ON n.aviso_id=a.id WHERE n.usuario_id=? ORDER BY a.id DESC LIMIT 300', u.id);
   }
@@ -478,7 +485,7 @@ R('GET', '/api/notif', 'auth', async ({ u }) => {
 R('POST', '/api/notif/leer', 'auth', async ({ u }) => { await run('UPDATE notif SET leida=1 WHERE usuario_id=?', u.id); });
 
 // --- casos ---
-R('POST', '/api/casos', ['asistente', 'gerente', 'auditor', 'personal'], async ({ u, body, ip }) => {
+R('POST', '/api/casos', ['asistente', 'gerente', 'personal'], async ({ u, body, ip }) => {
   const e = await one('SELECT * FROM equipos WHERE id=? AND activo=1', txt(body.equipo, 20));
   if (!e) throw E(400, 'Selecciona un equipo válido');
   const veh = e.tipo === 'Vehículo';
@@ -600,9 +607,10 @@ R('POST', '/api/casos/:id/accion', 'auth', async ({ u, body, params, ip }) => {
 R('POST', '/api/evidencias', 'auth', async ({ u, body, ip }) => {
   let hid = null, cid = null, ref;
   if (body.hallazgo_id) {
-    need(u, ADMIN); const h = await one('SELECT * FROM hallazgos WHERE id=?', Number(body.hallazgo_id));
+    need(u, AUD_EDIT); const h = await one('SELECT * FROM hallazgos WHERE id=?', Number(body.hallazgo_id));
     if (!h) throw E(404, 'Hallazgo no encontrado'); hid = h.id; ref = h.codigo;
   } else if (body.caso_id) {
+    if (u.rol === 'auditor') throw E(403, 'El auditor consulta los casos, pero no los modifica');
     const k = await one('SELECT * FROM casos WHERE id=?', txt(body.caso_id, 20));
     if (!k || !puedeVerCaso(u, k)) throw E(404, 'Caso no encontrado'); cid = k.id; ref = k.id;
   } else throw E(400, 'Falta indicar el hallazgo o el caso');
@@ -623,7 +631,7 @@ R('POST', '/api/evidencias', 'auth', async ({ u, body, ip }) => {
 R('GET', '/api/evidencias/:id', 'auth', async ({ u, params }) => {
   const ev = await one('SELECT * FROM evidencias WHERE id=?', Number(params[0]));
   if (!ev) throw E(404, 'Evidencia no encontrada');
-  if (ev.hallazgo_id) need(u, ADMIN);
+  if (ev.hallazgo_id) need(u, AUD_EDIT);
   else { const k = await one('SELECT * FROM casos WHERE id=?', ev.caso_id); if (!k || !puedeVerCaso(u, k)) throw E(404, 'Evidencia no encontrada'); }
   const datos = await EVID.get(ev.archivo, 'stream'); if (!datos) throw E(404, 'El archivo ya no existe en el servidor');
   const inline = /^(image\/(png|jpeg|gif|webp)|application\/pdf)$/.test(ev.tipo);
@@ -646,7 +654,7 @@ const COLS_H = ['hallazgo', 'gob', 'riesgo', 'sol', 'responsable', 'limite', 'co
 async function siguienteCodigoH() {
   return 'H-' + String((await all("SELECT codigo FROM hallazgos WHERE codigo LIKE 'H-%'")).reduce((m, r) => Math.max(m, Number(r.codigo.slice(2)) || 0), 0) + 1).padStart(2, '0');
 }
-R('POST', '/api/hallazgos', ADMIN, async ({ u, body, ip }) => {
+R('POST', '/api/hallazgos', AUD_EDIT, async ({ u, body, ip }) => {
   const c = camposH(body); if (!c.hallazgo || !c.gob || !c.sol) throw E(400, 'Completa el hallazgo, la gobernanza y la solución');
   let codigo;
   for (let i = 0; ; i++) {
@@ -657,7 +665,7 @@ R('POST', '/api/hallazgos', ADMIN, async ({ u, body, ip }) => {
   await bit(u, 'Registró hallazgo', 'hallazgo', codigo, c, ip);
   return { msg: `Hallazgo ${codigo} registrado` };
 });
-R('PUT', '/api/hallazgos/:id', ADMIN, async ({ u, body, params, ip }) => {
+R('PUT', '/api/hallazgos/:id', AUD_EDIT, async ({ u, body, params, ip }) => {
   const h = await one('SELECT * FROM hallazgos WHERE id=?', Number(params[0])); if (!h) throw E(404, 'Hallazgo no encontrado');
   const c = camposH(body); if (!c.hallazgo || !c.gob || !c.sol) throw E(400, 'Completa el hallazgo, la gobernanza y la solución');
   const cambios = {}; for (const k of Object.keys(c)) if ((h[k] ?? null) !== (c[k] ?? null)) cambios[k] = { antes: h[k], despues: c[k] };
@@ -666,7 +674,7 @@ R('PUT', '/api/hallazgos/:id', ADMIN, async ({ u, body, params, ip }) => {
   await bit(u, 'Modificó hallazgo', 'hallazgo', h.codigo, cambios, ip);
   return { msg: 'Hallazgo actualizado' };
 });
-R('POST', '/api/hallazgos/:id/cumple', ADMIN, async ({ u, body, params, ip }) => {
+R('POST', '/api/hallazgos/:id/cumple', AUD_EDIT, async ({ u, body, params, ip }) => {
   const h = await one('SELECT * FROM hallazgos WHERE id=?', Number(params[0])); if (!h) throw E(404, 'Hallazgo no encontrado');
   const c = body.cumple ? 1 : 0;
   await run('UPDATE hallazgos SET cumple=?, fecha_cumple=? WHERE id=?', c, c ? ahoraISO() : null, h.id);
@@ -675,9 +683,8 @@ R('POST', '/api/hallazgos/:id/cumple', ADMIN, async ({ u, body, params, ip }) =>
 });
 
 // --- programa de auditoría: controles, evaluación, riesgos, plan de acción y dictamen ---
-// Edita el auditor; el asistente y el gerente leen todo y avanzan el estado de las acciones que les tocan.
+// Edita el auditor; el asistente y el gerente ven el plan de acción y avanzan el estado de sus acciones.
 // Nada se borra: un control pasa a «No existe», una prueba a «No aplica», un riesgo o una acción a «Descartado/a».
-const AUD_EDIT = ['auditor'];
 const DOC_KV = { plan: 'aud:plan', conclusion: 'aud:conclusion', dictamen: 'aud:dictamen' };
 async function datosAud() {
   const items = (await all('SELECT * FROM aud_items ORDER BY tipo, codigo')).map(r => ({ ...JSON.parse(r.datos || '{}'), id: r.id, tipo: r.tipo, codigo: r.codigo, creado: r.creado, creado_por: r.creado_por, actualizado: r.actualizado, actualizado_por: r.actualizado_por }));
@@ -819,7 +826,7 @@ function colsEquipos(filas, catSel) {
     ['compra', 'Compra (año-mes)'], [e => e.activo ? 'Activo' : 'De baja', 'Estado'], ['fallas', 'Fallas registradas'],
     [e => CAT.observaciones({ ...e, sw: JSON.parse(e.sw || '[]'), ficha: fi(e) }, hoyLocal()).map(o => o.t).join('; '), 'Observaciones de auditoría']];
 }
-R('POST', '/api/equipos', ADMIN, async ({ u, body, ip }) => {
+R('POST', '/api/equipos', GESTION, async ({ u, body, ip }) => {
   const id = txt(body.id, 15).toUpperCase();
   if (!/^[A-Z0-9-]{2,15}$/.test(id)) throw E(400, 'El código debe tener letras, números o guiones (ej.: PC-06)');
   if (await one('SELECT 1 FROM equipos WHERE id=?', id)) throw E(409, `Ya existe un equipo con el código ${id}`);
@@ -829,7 +836,7 @@ R('POST', '/api/equipos', ADMIN, async ({ u, body, ip }) => {
   await bit(u, 'Agregó equipo al inventario', 'equipo', id, { ...c, sw: JSON.parse(c.sw), ficha: JSON.parse(c.ficha) }, ip);
   return { msg: `Equipo ${id} agregado` };
 });
-R('PUT', '/api/equipos/:id', ADMIN, async ({ u, body, params, ip }) => {
+R('PUT', '/api/equipos/:id', GESTION, async ({ u, body, params, ip }) => {
   const e = await one('SELECT * FROM equipos WHERE id=?', params[0]); if (!e) throw E(404, 'Equipo no encontrado');
   const c = camposE(body); if (!c.nombre) throw E(400, 'Escribe el nombre del equipo');
   const cambios = difEquipo(e, c);
@@ -849,7 +856,7 @@ R('POST', '/api/reglas/:id', ['asistente', 'gerente'], async ({ u, body, params,
 });
 
 // --- usuarios ---
-R('POST', '/api/usuarios', VE_USR, async ({ u, body, ip }) => {
+R('POST', '/api/usuarios', ADM_USR, async ({ u, body, ip }) => {
   const usuario = normUsuario(body.usuario), nombre = txt(body.nombre, 80), rol = body.rol, clave = String(body.clave || ''), area = AREAS.includes(body.area) ? body.area : null;
   if (!/^[a-z0-9._-]{3,30}$/.test(usuario)) throw E(400, 'El usuario debe tener de 3 a 30 letras minúsculas, números, punto o guion');
   if (!nombre) throw E(400, 'Escribe el nombre');
@@ -861,7 +868,7 @@ R('POST', '/api/usuarios', VE_USR, async ({ u, body, ip }) => {
   await bit(u, 'Creó usuario', 'usuario', usuario, { nombre, rol, area }, ip);
   return { msg: `Usuario ${usuario} creado. Deberá cambiar la contraseña al entrar.` };
 });
-R('PUT', '/api/usuarios/:id', VE_USR, async ({ u, body, params, ip }) => {
+R('PUT', '/api/usuarios/:id', ADM_USR, async ({ u, body, params, ip }) => {
   const x = await one('SELECT * FROM usuarios WHERE id=?', Number(params[0])); if (!x) throw E(404, 'Usuario no encontrado');
   const nombre = txt(body.nombre, 80) || x.nombre, rol = ROLES[body.rol] ? body.rol : x.rol, activo = body.activo === false ? 0 : 1, area = AREAS.includes(body.area) ? body.area : x.area;
   const usuario = body.usuario === undefined ? x.usuario : normUsuario(body.usuario);
@@ -887,7 +894,7 @@ R('PUT', '/api/usuarios/:id', VE_USR, async ({ u, body, params, ip }) => {
   if (Object.keys(cambios).length) await bit(u, 'Modificó usuario', 'usuario', x.usuario, cambios, ip);
   return { msg: cambios.usuario ? `Usuario actualizado. Ahora entra como «${usuario}» (o escribiendo su nombre).` : 'Usuario actualizado' };
 });
-R('POST', '/api/ejemplos/borrar', ['gerente', 'auditor', 'asistente'], async ({ u, ip }) => {
+R('POST', '/api/ejemplos/borrar', GESTION, async ({ u, ip }) => {
   const ids = (await all('SELECT id FROM casos WHERE ejemplo=1')).map(r => r.id);
   if (!ids.length) return { msg: 'No quedan casos de ejemplo' };
   const q = ids.map(() => '?').join(',');
@@ -930,6 +937,7 @@ function filtrarCasos(filas, q, eqs) {
 }
 R('GET', '/api/exportar/:tipo', ADMIN, async ({ u, params, q, ip }) => {
   let filas, cols, sufijo = ''; const t = params[0];
+  if (['hallazgos', 'controles', 'evaluacion', 'riesgos'].includes(t)) need(u, AUD_EDIT); // papeles de trabajo del auditor
   if (t === 'hallazgos') {
     filas = await listaHallazgos();
     cols = [['codigo', 'Código'], ['hallazgo', 'Hallazgo encontrado'], [h => AUD.cobitTxt(h.gob), 'Gobernanza (COBIT)'], ['riesgo', 'Riesgo'], ['sol', 'Solución brindada / recomendación'], ['responsable', 'Responsable'],

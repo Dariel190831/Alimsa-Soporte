@@ -12,7 +12,9 @@ const kb = n=> n<1024*1024 ? Math.max(1,Math.round(n/1024))+' KB' : (n/1024/1024
 const toKey = iso=>{const d=new Date(iso);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');};
 const hoy = ()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
 const MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
-const ADMIN=['asistente','gerente','auditor'];
+const ADMIN=['asistente','gerente','auditor']; // ven los datos de TI (el auditor, en solo lectura)
+const GESTION=['asistente','gerente']; // modifican los datos de TI de la empresa
+const gestiona=()=>GESTION.includes(D.yo.rol);
 const stClass = {'Nuevo':'s-nuevo','Orden emitida':'s-orden','En atención':'s-atencion','Resuelto':'s-resuelto','Cerrado':'s-cerrado','Anulado':'s-anulado'};
 const pill = (t,cls)=>`<span class="pill ${cls}">${esc(t)}</span>`;
 const prPill = p=>pill(p,'p-'+p.toLowerCase());
@@ -25,8 +27,9 @@ let D=null, tab=null, preEq=null, noLeidas=0, ver=null;
 let filtro={estado:'abiertos',prio:'todas'}, filtroLog='todas', filtroBit='', filtroHz='todos';
 
 const TABS = {
-  asistente:[['casos','Bandeja de casos'],['reportar','Reportar falla'],['inventario','Inventario'],['reportes','Reportes'],['auto','Automatizaciones'],['panel','Panel'],['auditoria','Auditoría']],
-  gerente:[['panel','Panel'],['casos','Casos'],['reportes','Reportes'],['auditoria','Auditoría'],['bitacora','Bitácora'],['auto','Automatizaciones'],['inventario','Inventario'],['usuarios','Usuarios']],
+  asistente:[['casos','Bandeja de casos'],['reportar','Reportar falla'],['inventario','Inventario'],['reportes','Reportes'],['auto','Automatizaciones'],['panel','Panel'],['planacc','Plan de acción']],
+  gerente:[['panel','Panel'],['casos','Casos'],['reportes','Reportes'],['planacc','Plan de acción'],['bitacora','Bitácora'],['auto','Automatizaciones'],['inventario','Inventario'],['usuarios','Usuarios']],
+  // el auditor tiene su propio espacio (Auditoría) y consulta lo de TI de la empresa en solo lectura
   auditor:[['auditoria','Auditoría'],['panel','Panel'],['bitacora','Bitácora'],['casos','Casos'],['reportes','Reportes'],['inventario','Inventario'],['auto','Automatizaciones'],['usuarios','Usuarios']],
   personal:[['reportar','Reportar falla'],['mis','Mis reportes']],
   proveedor:[['asignados','Casos asignados'],['avisos','Avisos recibidos']]
@@ -205,7 +208,7 @@ async function abrirAvisos(){
 
 
 // ---------- guía para quienes usan la app por primera vez ----------
-const GUIA_VER='v2';
+const GUIA_VER='v3'; // v3: perfiles separados (empresa y auditor)
 const guiaVista=()=>{ try{ return localStorage.getItem('alimsa-guia-'+GUIA_VER+'-'+D.yo.id)==='1'; }catch{ return true; } };
 const guiaMarcar=()=>{ try{ localStorage.setItem('alimsa-guia-'+GUIA_VER+'-'+D.yo.id,'1'); }catch{} };
 function pasosGuia(){
@@ -226,6 +229,8 @@ function pasosGuia(){
     panel:{tab:'panel',t:'Panel (dashboard)',x:'El tablero de la gerencia: indicadores principales y gráficos de los últimos 12 meses (tickets, <b>resueltos a tiempo</b> y gasto), equipos con más fallas, hallazgos por riesgo, inventario y desempeño de PC Solution.<br><br>Pasa el mouse o toca una barra o un punto para ver el detalle.'},
     auditoria:{tab:'auditoria',sub:'resumen',t:'Auditoría',x:'El programa completo, de arriba abajo: <b>Resumen ejecutivo</b>, <b>Planificación y alcance</b>, <b>Matriz de controles</b> (con el <b>índice de sustento</b>), <b>Evaluación funcional y técnica</b> con su conclusión, <b>Seguridad ISO/IEC 27001</b>, <b>Hallazgos</b>, <b>Matriz de riesgos</b> (mapa de calor), <b>Plan de acción</b> y <b>Dictamen final</b>, que arma el informe final en PDF.<br><br>En <b>Hallazgos</b> va cada hallazgo con su dominio <b>COBIT</b>, condición, criterio, causa, efecto, responsable y fecha límite.<br><br>Adjunta la <b>evidencia</b> (se guarda con su huella SHA-256) y marca <b>Cumple</b> cuando se resuelva. El botón <b>Informe de auditoría</b> arma el informe listo para imprimir o guardar en PDF, y <b>Exportar a Excel</b> descarga la tabla.'},
     bitacora:{tab:'bitacora',t:'Bitácora',x:'El registro de <b>todo lo que se hace</b> en el programa: quién, qué, cuándo y desde dónde. Nadie puede editarla.<br><br>El botón <b>Verificar integridad</b> comprueba que ningún registro fue alterado: cada uno está encadenado al anterior.'},
+    planacc:{tab:'planacc',t:'Plan de acción',x:'Las acciones que el <b>auditor</b> recomendó para corregir cada hallazgo, con su responsable y su plazo. Toca una acción para <b>avanzar su estado</b> y anotar la evidencia; el auditor la verifica y la cierra.<br><br>Cuando el auditor emita el dictamen, aquí aparece el botón del <b>informe final</b>.'},
+    soloLectura:{t:'Lo de TI, en solo lectura',x:'Como auditor ves los <b>casos</b>, el <b>inventario</b>, los <b>reportes</b>, las <b>automatizaciones</b> y los <b>usuarios</b> de Alimsa para obtener evidencia, pero <b>no los modificas</b>: eso le toca a la empresa. Así quedan separadas la gestión de TI y la auditoría.'},
     usuarios:{tab:'usuarios',t:'Usuarios',x:'Aquí <b>apruebas las cuentas</b> que la gente pide desde «Crear cuenta», creas usuarios, cambias su rol, restableces contraseñas o desactivas a quien ya no trabaja. Cada persona entra con su propio nombre, así la bitácora sabe quién hizo cada cosa.'},
     asignados:{tab:'asignados',t:'Casos asignados',x:'Aquí llegan las <b>órdenes de compra</b> de Alimsa. En cada caso:<br>1. <b>Inicia la atención</b>: visita o AnyDesk (en ese caso, escribe quién de Alimsa lo autorizó).<br>2. Al terminar, márcalo como <b>Resuelto</b> y describe la solución.<br><br>El tiempo acordado se cuenta desde el reporte; el sistema te recuerda cuando va por la mitad.'},
     avisos:{tab:'avisos',t:'Avisos recibidos',x:'La lista de todos los avisos que el sistema te ha enviado: órdenes nuevas, recordatorios de plazo y casos que siguen fallando.'},
@@ -235,9 +240,9 @@ function pasosGuia(){
   };
   const orden={
     personal:['bienvenida','reportar','mis','campana','cuenta','fin'],
-    asistente:['bienvenida','casosAsis','reportarAdm','inventario','comoEquipo','reportes','auto','campana','cuenta','fin'],
-    gerente:['bienvenida','panel','casosVer','reportes','auditoria','comoHallazgo','bitacora','auto','usuarios','comoUsuario','campana','cuenta','fin'],
-    auditor:['bienvenida','auditoria','comoHallazgo','panel','bitacora','casosVer','reportes','inventario','comoEquipo','usuarios','comoUsuario','campana','cuenta','fin'],
+    asistente:['bienvenida','casosAsis','reportarAdm','inventario','comoEquipo','reportes','auto','planacc','campana','cuenta','fin'],
+    gerente:['bienvenida','panel','casosVer','reportes','planacc','bitacora','auto','usuarios','comoUsuario','campana','cuenta','fin'],
+    auditor:['bienvenida','auditoria','comoHallazgo','soloLectura','panel','bitacora','casosVer','reportes','inventario','campana','cuenta','fin'],
     proveedor:['bienvenida','asignados','avisos','campana','cuenta','fin']
   }[rol]||['bienvenida','campana','cuenta','fin'];
   return orden.map(k=>P[k]).filter(p=>!p.tab||tiene(p.tab));
@@ -284,14 +289,14 @@ function render(){
       <button class="btn sm ghost" id="miCuenta" type="button">Mi cuenta</button>
       <button class="btn sm ghost" id="salir" type="button">Salir</button>
     </div></div>
-    <nav class="tabs" role="tablist" id="tabs">${TABS[D.yo.rol].map(([k,n])=>`<button role="tab" type="button" aria-selected="${k===tab||(['informe','infinal'].includes(tab)&&k==='auditoria')||(tab==='etiquetas'&&k==='inventario')||(tab==='infveh'&&k==='casos')}" data-tab="${k}">${n}</button>`).join('')}</nav></div>`;
+    <nav class="tabs" role="tablist" id="tabs">${TABS[D.yo.rol].map(([k,n])=>`<button role="tab" type="button" aria-selected="${k===tab||(['informe','infinal'].includes(tab)&&(k==='auditoria'||k==='planacc'))||(tab==='etiquetas'&&k==='inventario')||(tab==='infveh'&&k==='casos')}" data-tab="${k}">${n}</button>`).join('')}</nav></div>`;
   h.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render();window.scrollTo(0,0);});
   $('#bell').onclick=abrirAvisos; $('#miCuenta').onclick=()=>{tab='cuenta';render();}; $('#salir').onclick=salir; $('#guiaBtn').onclick=abrirGuia;
   pintarCampana();
   pintarBanner();
   const v=$('#view');
   ({panel:vPanel,casos:vCasos,reportar:vReportar,inventario:vInventario,reportes:vReportes,mis:vMis,asignados:vAsignados,auto:vAuto,avisos:vAvisos,
-    auditoria:vAuditoria,informe:vInforme,infinal:vInfFinal,etiquetas:vEtiquetas,infveh:vInfVeh,bitacora:vBitacora,usuarios:vUsuarios,cuenta:vCuenta}[tab]||vPanel)(v);
+    auditoria:vAuditoria,planacc:vPlanAcc,informe:vInforme,infinal:vInfFinal,etiquetas:vEtiquetas,infveh:vInfVeh,bitacora:vBitacora,usuarios:vUsuarios,cuenta:vCuenta}[tab]||vPanel)(v);
   if(guia) focoGuia();
 }
 async function pintarBanner(){
@@ -449,7 +454,7 @@ function vPanel(v){
     <div class="card"><h3>Casos sin confirmar por el usuario</h3>
       ${casos.filter(k=>k.resuelto&&!k.confirmado).map(k=>`<div class="hrow" style="grid-template-columns:auto 1fr"><span class="code">${k.id}</span><span>${esc(k.descr)}${k.cierre_auto?' <small>(cerrado automáticamente)</small>':''}</span></div>`).join('')||'<p class="hint">Todos los casos resueltos fueron confirmados.</p>'}</div>
   </div>`;
-  $('#irAud').onclick=()=>{tab='auditoria';render();};
+  $('#irAud').onclick=()=>{tab=esAud()?'auditoria':'planacc';render();};
   const ii=$('#irInv'); if(ii) ii.onclick=()=>{ const t=TABS[D.yo.rol].some(x=>x[0]==='inventario'); if(t){tab='inventario';render();} };
   if(!TABS[D.yo.rol].some(x=>x[0]==='inventario')&&ii) ii.remove();
 }
@@ -517,7 +522,7 @@ function abrirCaso(id){
       ${k.anulado?`<dt>Anulado</dt><dd>${esc(k.anulado.motivo)} · por ${esc(k.anulado.quien)}</dd>`:''}
     </dl>
     ${acciones(k)}
-    <div><h4 style="margin:0 0 8px;font-size:14px">Evidencias</h4>${listaEvid(k.evid)}${k.estado!=='Anulado'?formEvid('evCaso'):''}</div>
+    <div><h4 style="margin:0 0 8px;font-size:14px">Evidencias</h4>${listaEvid(k.evid)}${k.estado!=='Anulado'&&D.yo.rol!=='auditor'?formEvid('evCaso'):''}</div>
     <div><h4 style="margin:0 0 10px;font-size:14px">Historial</h4><div class="timeline">${k.hist.map(h=>`<div class="${h.auto?'auto':''}"><time>${fmt(h.fecha)}${h.usuario?' · '+esc(h.usuario):''}</time>${esc(h.texto)}</div>`).join('')}</div>
     <p class="hint" style="margin-top:10px">Los puntos azules son acciones automáticas del sistema.</p></div>`,
     d=>bindAcciones(k,d));
@@ -638,8 +643,8 @@ function valorFicha(c,v){
   return String(v);
 }
 function vInventario(v){
-  const adm=ADMIN.includes(D.yo.rol);
-  if(filtroInv==='Vehículo') return vFlota(v,adm);
+  const adm=ADMIN.includes(D.yo.rol), ges=gestiona();
+  if(filtroInv==='Vehículo') return vFlota(v,adm,ges);
   const cats=CAT.CATEGORIAS.filter(c=>D.equipos.some(e=>e.tipo===c.id));
   if(filtroInv!=='todas'&&!cats.some(c=>c.id===filtroInv)) filtroInv='todas';
   const q=buscaInv.trim().toLowerCase();
@@ -657,31 +662,31 @@ function vInventario(v){
   <div class="chips" role="group" aria-label="Filtrar por categoría">
     <button type="button" class="chip ${filtroInv==='todas'?'on':''}" data-cat="todas">Todos <b>${D.equipos.length}</b></button>
     ${cats.map(c=>`<button type="button" class="chip ${filtroInv===c.id?'on':''}" data-cat="${esc(c.id)}"><span aria-hidden="true">${c.icono}</span> ${esc(c.nombre)} <b>${D.equipos.filter(e=>e.tipo===c.id).length}</b></button>`).join('')}
-    ${adm?`<button type="button" class="chip chip-add" id="chipAdd">＋ Agregar ${filtroInv==='todas'?'equipo':esc(CAT.cat(filtroInv).nombre.toLowerCase())}</button>`:''}
+    ${ges?`<button type="button" class="chip chip-add" id="chipAdd">＋ Agregar ${filtroInv==='todas'?'equipo':esc(CAT.cat(filtroInv).nombre.toLowerCase())}</button>`:''}
   </div>
-  <div class="toolbar">${adm?'<button class="btn sm" id="nuevoEq" type="button">Agregar equipo</button><button class="btn sm ghost" id="etqTodas" type="button">Etiquetas QR</button>':''}
+  <div class="toolbar">${ges?'<button class="btn sm" id="nuevoEq" type="button">Agregar equipo</button><button class="btn sm ghost" id="etqTodas" type="button">Etiquetas QR</button>':''}
     <input id="buscaInv" type="search" placeholder="Buscar: código, marca, placa, serie…" value="${esc(buscaInv)}" aria-label="Buscar en el inventario" style="min-width:220px">
     <span class="sp"></span>${adm?`<a class="btn sm ghost" href="/api/exportar/equipos${filtroInv==='todas'?'':'?cat='+encodeURIComponent(filtroInv)}">Exportar a Excel${filtroInv==='todas'?'':' ('+esc(CAT.cat(filtroInv).nombre.toLowerCase())+')'}</a>`:''}</div>
-  ${lista.length?`<div class="tablewrap"><table><thead><tr><th>Código</th><th>Equipo</th><th>Ubicación / responsable</th>${adm?'<th>Observaciones</th>':''}<th>Fallas</th>${adm?'<th></th>':''}</tr></thead><tbody>
+  ${lista.length?`<div class="tablewrap"><table><thead><tr><th>Código</th><th>Equipo</th><th>Ubicación / responsable</th>${adm?'<th>Observaciones</th>':''}<th>Fallas</th>${ges?'<th></th>':''}</tr></thead><tbody>
   ${lista.map(e=>{const c=catDe(e),r=CAT.resumen(e),o=adm?obsDe(e):[];return `<tr class="click" data-ficha="${esc(e.id)}" tabindex="0">
     <td class="code">${esc(e.id)}</td>
     <td><b style="font-weight:600">${esc(e.nombre)}</b><br><small><span aria-hidden="true">${c.icono}</span> ${esc(c.nombre)}${e.ficha&&e.ficha.subtipo?' · '+esc(e.ficha.subtipo):''}</small>${r?`<br><small class="hint">${esc(r)}</small>`:''}${e.tipo==='Vehículo'?'<br>'+vehPillE(e):''}${e.critico?'<br><span class="crit">Crítico</span>':''}${e.activo?'':'<br><span class="pill s-anulado">De baja</span>'}</td>
     <td>${esc(e.ubic||'—')}<br><small>${esc(e.resp||'')}</small></td>
     ${adm?`<td>${o.map(x=>`<span class="pill ${x.n==='alta'?'p-alta':'p-baja'}">${esc(x.t)}</span>`).join(' ')||'<span class="sla-ok" style="font-size:13px">Sin observaciones</span>'}</td>`:''}
     <td class="code">${fallasDe(e.id).length}</td>
-    ${adm?`<td style="white-space:nowrap"><button class="btn sm ghost" data-eq="${esc(e.id)}" type="button">Editar</button> <button class="btn sm ghost" data-qr="${esc(e.id)}" type="button" ${e.activo?'':'disabled'}>QR</button></td>`:''}</tr>`;}).join('')}
+    ${ges?`<td style="white-space:nowrap"><button class="btn sm ghost" data-eq="${esc(e.id)}" type="button">Editar</button> <button class="btn sm ghost" data-qr="${esc(e.id)}" type="button" ${e.activo?'':'disabled'}>QR</button></td>`:''}</tr>`;}).join('')}
   </tbody></table></div>`:'<div class="tablewrap"><p class="empty">No hay equipos con este filtro.</p></div>'}
   <p class="hint" style="margin-top:10px">Toca un equipo para ver su ficha técnica completa y su historial de fallas.${adm?' Las observaciones salen solas de la ficha (Windows sin activar, Office sin licencia, sin antivirus, seguro vencido…) y sirven como evidencia para la auditoría.':''}</p>`;
   v.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{filtroInv=b.dataset.cat;render();});
   const bi=$('#buscaInv'); bi.oninput=()=>{buscaInv=bi.value; const p=bi.selectionStart; render(); const n=$('#buscaInv'); n.focus(); n.setSelectionRange(p,p);};
   v.querySelectorAll('tr[data-ficha]').forEach(r=>{const ab=ev=>{if(ev.target.closest('button'))return; verFicha(r.dataset.ficha);}; r.onclick=ab; r.onkeydown=ev=>{if(ev.key==='Enter')ab(ev);};});
   const ca=$('#chipAdd'); if(ca) ca.onclick=()=>filtroInv==='todas'?formEquipo(null):pintarFormEquipo(null,filtroInv,null);
-  if(adm){ $('#nuevoEq').onclick=()=>formEquipo(null); v.querySelectorAll('[data-eq]').forEach(b=>b.onclick=()=>formEquipo(D.equipos.find(e=>e.id===b.dataset.eq)));
+  if(ges){ $('#nuevoEq').onclick=()=>formEquipo(null); v.querySelectorAll('[data-eq]').forEach(b=>b.onclick=()=>formEquipo(D.equipos.find(e=>e.id===b.dataset.eq)));
     $('#etqTodas').onclick=()=>{ etqSel=null; tab='etiquetas'; render(); window.scrollTo(0,0); };
     v.querySelectorAll('[data-qr]').forEach(b=>b.onclick=()=>{ etqSel=[b.dataset.qr]; tab='etiquetas'; render(); window.scrollTo(0,0); }); }
 }
 // Flota vehicular: estado de cada vehículo (en uso, en taller, fuera de servicio) y sus fallas
-function vFlota(v,adm){
+function vFlota(v,adm,ges){
   const todos=D.equipos.filter(e=>e.tipo==='Vehículo'), q=buscaInv.trim().toLowerCase();
   const n=x=>todos.filter(e=>estVeh(e)===x).length;
   const lista=todos.filter(e=>(!filtroVeh||(filtroVeh==='-'?!estVeh(e):estVeh(e)===filtroVeh))&&(!q||[e.id,e.nombre,e.ubic,e.resp,...Object.values(e.ficha||{})].join(' ').toLowerCase().includes(q)));
@@ -692,7 +697,7 @@ function vFlota(v,adm){
     <button type="button" class="chip" data-cat="todas">Todos <b>${D.equipos.length}</b></button>
     ${otros.map(c=>`<button type="button" class="chip" data-cat="${esc(c.id)}"><span aria-hidden="true">${c.icono}</span> ${esc(c.nombre)} <b>${D.equipos.filter(e=>e.tipo===c.id).length}</b></button>`).join('')}
     <button type="button" class="chip on" data-cat="Vehículo"><span aria-hidden="true">🚚</span> Vehículo <b>${todos.length}</b></button>
-    ${adm?'<button type="button" class="chip chip-add" id="chipAdd">＋ Agregar vehículo</button>':''}
+    ${ges?'<button type="button" class="chip chip-add" id="chipAdd">＋ Agregar vehículo</button>':''}
   </div>
   <div class="grid kpis accs" style="margin:6px 0 14px">
     ${CAT.ESTADOS_VEH.map(x=>`<button type="button" class="card kpi kbtn ${filtroVeh===x?'on':''}" data-fv="${esc(x)}"><div class="lab">${esc(x)}</div><div class="val">${n(x)}</div><div class="note">${Math.round(n(x)/Math.max(1,todos.length)*100)} % de la flota</div></button>`).join('')}
@@ -700,25 +705,25 @@ function vFlota(v,adm){
   </div>
   <div class="toolbar"><input id="buscaInv" type="search" placeholder="Buscar: placa, conductor, falla…" value="${esc(buscaInv)}" aria-label="Buscar vehículo" style="min-width:220px">
     ${filtroVeh?'<button class="btn sm ghost" id="fvTodos" type="button">Ver toda la flota</button>':''}
-    <span class="sp"></span>${adm?'<button class="btn sm ghost" id="etqVeh" type="button">Etiquetas QR</button><a class="btn sm ghost" href="/api/exportar/equipos?cat=Veh%C3%ADculo">Exportar a Excel</a>':''}</div>
-  ${lista.length?`<div class="tablewrap"><table><thead><tr><th>Código</th><th>Vehículo</th><th>Placa</th><th>Asignado a</th><th>Estado</th><th>Falla u observación</th><th>Fallas</th>${adm?'<th></th>':''}</tr></thead><tbody>
+    <span class="sp"></span>${ges?'<button class="btn sm ghost" id="etqVeh" type="button">Etiquetas QR</button>':''}${adm?'<a class="btn sm ghost" href="/api/exportar/equipos?cat=Veh%C3%ADculo">Exportar a Excel</a>':''}</div>
+  ${lista.length?`<div class="tablewrap"><table><thead><tr><th>Código</th><th>Vehículo</th><th>Placa</th><th>Asignado a</th><th>Estado</th><th>Falla u observación</th><th>Fallas</th>${ges?'<th></th>':''}</tr></thead><tbody>
   ${lista.map(e=>{const f=e.ficha||{};return `<tr class="click" data-ficha="${esc(e.id)}" tabindex="0">
     <td class="code">${esc(e.id)}</td>
     <td><b style="font-weight:600">${esc(e.nombre)}</b><br><small class="hint">${esc([f.subtipo,f.marca,f.modelo,f.anio].filter(Boolean).join(' · '))}</small></td>
     <td class="code">${esc(f.placa||'—')}</td>
     <td>${esc(f.conductor||'—')}</td>
-    <td>${adm?`<select class="selveh" data-sv="${esc(e.id)}" aria-label="Estado de ${esc(e.nombre)}"><option value="">Sin estado</option>${CAT.ESTADOS_VEH.map(x=>`<option ${x===f.estado_v?'selected':''}>${esc(x)}</option>`).join('')}</select>`:vehPillE(e)}${f.estado_v==='En taller'&&f.taller_v?`<br><small>${esc(f.taller_v)}</small>`:''}</td>
+    <td>${ges?`<select class="selveh" data-sv="${esc(e.id)}" aria-label="Estado de ${esc(e.nombre)}"><option value="">Sin estado</option>${CAT.ESTADOS_VEH.map(x=>`<option ${x===f.estado_v?'selected':''}>${esc(x)}</option>`).join('')}</select>`:vehPillE(e)}${f.estado_v==='En taller'&&f.taller_v?`<br><small>${esc(f.taller_v)}</small>`:''}</td>
     <td class="wrap">${esc(f.obs_v||'—')}</td>
     <td class="code">${fallasDe(e.id).length}</td>
-    ${adm?`<td style="white-space:nowrap"><button class="btn sm ghost" data-eq="${esc(e.id)}" type="button">Editar</button> <button class="btn sm ghost" data-qr="${esc(e.id)}" type="button" ${e.activo?'':'disabled'}>QR</button></td>`:''}</tr>`;}).join('')}
+    ${ges?`<td style="white-space:nowrap"><button class="btn sm ghost" data-eq="${esc(e.id)}" type="button">Editar</button> <button class="btn sm ghost" data-qr="${esc(e.id)}" type="button" ${e.activo?'':'disabled'}>QR</button></td>`:''}</tr>`;}).join('')}
   </tbody></table></div>`:'<div class="tablewrap"><p class="empty">No hay vehículos con este filtro.</p></div>'}
-  <p class="hint" style="margin-top:10px">Toca un vehículo para ver su ficha y sus fallas.${adm?' Cambia el estado directamente en la columna «Estado».':''}</p>`;
+  <p class="hint" style="margin-top:10px">Toca un vehículo para ver su ficha y sus fallas.${ges?' Cambia el estado directamente en la columna «Estado».':''}</p>`;
   v.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{filtroInv=b.dataset.cat;filtroVeh='';render();});
   v.querySelectorAll('[data-fv]').forEach(b=>b.onclick=()=>{filtroVeh=filtroVeh===b.dataset.fv?'':b.dataset.fv; render();});
   const ft=$('#fvTodos'); if(ft) ft.onclick=()=>{filtroVeh='';render();};
   const bi=$('#buscaInv'); bi.oninput=()=>{buscaInv=bi.value; const p=bi.selectionStart; render(); const nn=$('#buscaInv'); nn.focus(); nn.setSelectionRange(p,p);};
   v.querySelectorAll('tr[data-ficha]').forEach(r=>{const ab=ev=>{if(ev.target.closest('button,select'))return; verFicha(r.dataset.ficha);}; r.onclick=ab; r.onkeydown=ev=>{if(ev.key==='Enter'&&!ev.target.closest('select'))ab(ev);};});
-  if(adm){
+  if(ges){
     $('#chipAdd').onclick=()=>pintarFormEquipo(null,'Vehículo',null);
     $('#etqVeh').onclick=()=>{ etqSel=todos.filter(e=>e.activo).map(e=>e.id); tab='etiquetas'; render(); window.scrollTo(0,0); };
     v.querySelectorAll('[data-eq]').forEach(b=>b.onclick=()=>formEquipo(D.equipos.find(e=>e.id===b.dataset.eq)));
@@ -731,13 +736,13 @@ function vFlota(v,adm){
 // Ficha técnica completa de un equipo, con sus observaciones y su historial de fallas
 function verFicha(id){
   const e=D.equipos.find(x=>x.id===id); if(!e) return;
-  const adm=ADMIN.includes(D.yo.rol), c=catDe(e), f=e.ficha||{}, o=adm?obsDe(e):[], casos=fallasDe(e.id);
+  const adm=ADMIN.includes(D.yo.rol), ges=gestiona(), c=catDe(e), f=e.ficha||{}, o=adm?obsDe(e):[], casos=fallasDe(e.id);
   const fila=(l,v)=>v===''||v==null?'':`<dt>${esc(l)}</dt><dd>${esc(v)}</dd>`;
   const tecnica=CAT.camposDe(e.tipo).filter(x=>!['estado_v','taller_v','obs_v'].includes(x.k)).map(x=>fila(x.l,valorFicha(x,f[x.k]))).join('');
   const gasto=casos.reduce((s,k)=>s+(k.monto||0),0);
   abrirDrawer(`<span class="code" style="font-size:13px;display:block">${esc(e.id)} · ${c.icono} ${esc(c.nombre)}</span>${esc(e.nombre)}`,`
     <div style="display:flex;gap:8px;flex-wrap:wrap">${e.critico?'<span class="crit">Equipo crítico</span>':''}${e.activo?'<span class="pill s-resuelto">Activo</span>':'<span class="pill s-anulado">De baja</span>'}</div>
-    ${e.tipo==='Vehículo'?`<div class="vehest"><div><b>Estado:</b> ${vehPillE(e)}${f.estado_v==='En taller'&&f.taller_v?` · ${esc(f.taller_v)}`:''}${f.obs_v?`<br><small>${esc(f.obs_v)}</small>`:''}</div>${adm?`<div class="vehbtn">${CAT.ESTADOS_VEH.filter(x=>x!==f.estado_v).map(x=>`<button type="button" class="btn sm ghost" data-est="${esc(x)}">Marcar ${esc(x.toLowerCase())}</button>`).join('')}</div>`:''}</div>`:''}
+    ${e.tipo==='Vehículo'?`<div class="vehest"><div><b>Estado:</b> ${vehPillE(e)}${f.estado_v==='En taller'&&f.taller_v?` · ${esc(f.taller_v)}`:''}${f.obs_v?`<br><small>${esc(f.obs_v)}</small>`:''}</div>${ges?`<div class="vehbtn">${CAT.ESTADOS_VEH.filter(x=>x!==f.estado_v).map(x=>`<button type="button" class="btn sm ghost" data-est="${esc(x)}">Marcar ${esc(x.toLowerCase())}</button>`).join('')}</div>`:''}</div>`:''}
     ${o.length?`<div class="obsbox"><b>Observaciones de auditoría</b><ul>${o.map(x=>`<li class="${x.n==='alta'?'sla-bad':''}">${esc(x.t)}</li>`).join('')}</ul></div>`:''}
     ${(()=>{const a=fila('Ubicación',e.ubic)+fila(c.id==='Vehículo'?'Área responsable':'Responsable',e.resp)+fila('Para qué se usa',e.uso)+fila('Compra (año-mes)',e.compra); return a?`<div><h4 class="fs-t">Asignación</h4><dl class="meta">${a}</dl></div>`:'';})()}
     ${adm||D.yo.rol==='proveedor'?`<div><h4 class="fs-t">Ficha técnica</h4>${tecnica||e.so?`<dl class="meta">${e.tipo==='Computadora'?fila('Sistema operativo',e.so):''}${tecnica}</dl>`:'<p class="hint">Todavía no se han llenado los datos técnicos.</p>'}
@@ -745,7 +750,7 @@ function verFicha(id){
     ${c.it||e.tipo==='Vehículo'?`<div><h4 class="fs-t">${e.tipo==='Vehículo'?'Fallas y reparaciones':'Historial de fallas'} (${casos.length})</h4>
       ${casos.length?`<div class="tablewrap"><table><thead><tr><th>Caso</th><th>Falla</th><th>Estado</th><th>Fecha</th></tr></thead><tbody>${casos.map(k=>`<tr class="click" data-caso="${esc(k.id)}" tabindex="0"><td class="code">${esc(k.id)}</td><td>${esc(k.descr)}</td><td>${stPill(k.estado)}</td><td>${fmt(k.fecha)}</td></tr>`).join('')}</tbody></table></div>
         <p class="hint" style="margin-top:6px">Gasto en reparaciones: <b>${L(gasto)}</b>${f.costo?` · ${Math.round(gasto/f.costo*100)} % del costo del equipo`:''}</p>`:'<p class="hint">Sin fallas registradas.</p>'}</div>`:''}
-    ${adm?`<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="fEditar" type="button">Editar</button>${e.activo?'<button class="btn ghost" id="fQR" type="button">Etiqueta QR</button>':''}</div>`:''}`,
+    ${ges?`<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="fEditar" type="button">Editar</button>${e.activo?'<button class="btn ghost" id="fQR" type="button">Etiqueta QR</button>':''}</div>`:''}`,
     d=>{ d.querySelectorAll('[data-caso]').forEach(r=>{r.onclick=()=>abrirCaso(r.dataset.caso); r.onkeydown=ev=>{if(ev.key==='Enter')abrirCaso(r.dataset.caso);};});
       d.querySelectorAll('[data-est]').forEach(b=>b.onclick=()=>{ const st=b.dataset.est; let extra;
         if(st==='En taller'){ const t=prompt('¿En qué taller está?',f.taller_v||'Taller JC'); if(t===null) return; const ob=prompt('Falla u observación (opcional)',f.obs_v||''); extra={taller_v:t.trim(),...(ob!==null?{obs_v:ob.trim()}:{})}; }
@@ -1017,6 +1022,7 @@ const AYUDA={
 };
 
 function vAuditoria(v){
+  if(!esAud()){ tab='planacc'; return vPlanAcc(v); } // la empresa solo ve su plan de acción
   if(!D.aud){ return vHallazgos(v); }
   const idx=AU.indice(itemsAud('control'));
   v.innerHTML=`<div class="audtop"><div><h2 style="margin:0">Auditoría informática</h2><p class="sub" style="margin:2px 0 0">Del plan al dictamen: controles, pruebas, hallazgos, riesgos y plan de acción en un solo lugar.</p></div>
@@ -1375,7 +1381,7 @@ function anexoHz(hz){
 
 // --- Informe final con dictamen (imprimible) ---
 function vInfFinal(v){
-  if(!D.aud){ tab='auditoria'; return vAuditoria(v); }
+  if(!D.aud||(!esAud()&&AD().dictamen.estado!=='Emitido')){ tab=esAud()?'auditoria':'planacc'; return render(); }
   const S=estadoAud(), p=S.plan, d=S.dict, c=S.concl, T=temasIso();
   const tb=(cab,filas)=>`<div class="tablewrap"><table><thead><tr>${cab.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${filas.join('')||`<tr><td colspan="${cab.length}">Sin registros.</td></tr>`}</tbody></table></div>`;
   const tr=cs=>`<tr>${cs.map(x=>`<td>${x}</td>`).join('')}</tr>`;
@@ -1424,7 +1430,7 @@ function vInfFinal(v){
     ${anexoHz(S.H.hz)}
     ${firmas()}
   </article>`;
-  $('#volver').onclick=()=>{tab='auditoria';render();};
+  $('#volver').onclick=()=>{tab=esAud()?'auditoria':'planacc';render();};
   // El PDF se guarda con el título de la pestaña: «Auditoría Alimsa».
   $('#imprimir').onclick=()=>{ const t=document.title; document.title='Auditoría Alimsa';
     addEventListener('afterprint',()=>{document.title=t;},{once:true}); window.print(); };
@@ -1447,7 +1453,7 @@ function vHallazgos(v){
   </div>
   <div class="toolbar" style="margin-top:16px">
     <select id="fHz" aria-label="Filtrar hallazgos">${[['todos','Todos'],['pendientes','Pendientes'],['vencidos','Vencidos'],['cumplidos','Cumplidos']].map(([a,b])=>`<option value="${a}" ${filtroHz===a?'selected':''}>${b}</option>`).join('')}</select>
-    <button class="btn sm" id="nuevoHz" type="button">Nuevo hallazgo</button>
+    ${esAud()?'<button class="btn sm" id="nuevoHz" type="button">Nuevo hallazgo</button>':''}
     <span class="sp"></span>
     <button class="btn sm ghost" id="verInf" type="button">Informe de auditoría (PDF)</button>
     <a class="btn sm ghost" href="/api/exportar/hallazgos">Exportar a Excel</a>
@@ -1462,7 +1468,7 @@ function vHallazgos(v){
   </tbody></table></div>`:'<div class="tablewrap"><p class="empty">No hay hallazgos con este filtro.</p></div>'}
   <p class="hint" style="margin-top:10px">Haz clic en un hallazgo para editarlo o adjuntar evidencias (fotos, actas, facturas).</p>`;
   $('#fHz').onchange=e=>{filtroHz=e.target.value;render();};
-  $('#nuevoHz').onclick=()=>formHallazgo(null);
+  const nh=$('#nuevoHz'); if(nh) nh.onclick=()=>formHallazgo(null);
   $('#verInf').onclick=()=>{tab='informe';render();window.scrollTo(0,0);};
   v.querySelectorAll('tr[data-h]').forEach(r=>{const h=R.hz.find(x=>x.id===+r.dataset.h); r.onclick=()=>formHallazgo(h); r.onkeydown=e=>{if(e.key==='Enter')formHallazgo(h);};});
   v.querySelectorAll('input[data-c]').forEach(i=>i.onchange=()=>{
@@ -1614,6 +1620,7 @@ async function vBitacora(v){
 
 // ---------- Usuarios ----------
 function vUsuarios(v){
+  if(D.yo.rol==='auditor') return vUsuariosLectura(v);
   const rolesPermitidos=Object.entries(D.roles).filter(([r])=>D.yo.rol!=='asistente'||!['gerente','auditor'].includes(r));
   const pend=D.usuarios.filter(u=>u.solicitud);
   v.innerHTML=`<h2>Usuarios</h2>
@@ -1652,6 +1659,31 @@ function vUsuarios(v){
   v.querySelectorAll('[data-re]').forEach(b=>b.onclick=()=>{const u=D.usuarios.find(x=>x.id===+b.dataset.re); if(confirm(`¿Rechazar la solicitud de ${u.nombre}?`)) hacer(()=>api(`/api/usuarios/${u.id}/solicitud`,{body:{aprobar:false}}));});
   v.querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>form(D.usuarios.find(u=>u.id===+b.dataset.u)));
   const be=$('#borrarEj'); if(be) be.onclick=()=>{ if(confirm(`¿Borrar los ${D.ejemplos} casos de ejemplo con su historial y avisos? No se puede deshacer.`)) hacer(()=>api('/api/ejemplos/borrar',{body:{}})); };
+}
+
+// El auditor revisa las cuentas como evidencia de control de accesos, sin poder cambiarlas
+function vUsuariosLectura(v){
+  const act=D.usuarios.filter(u=>!u.solicitud);
+  v.innerHTML=`<h2>Usuarios</h2>
+  <p class="sub">Cuentas del programa, para revisar el control de accesos: quién tiene qué rol, cuáles están activas y quién debe cambiar su contraseña. Solo el gerente crea, aprueba o modifica cuentas.</p>
+  <div class="grid kpis" style="margin-bottom:14px">
+    ${kpi('Cuentas activas',act.filter(u=>u.activo).length,act.filter(u=>!u.activo).length+' desactivadas')}
+    ${kpi('Deben cambiar contraseña',act.filter(u=>u.activo&&u.cambiar_clave).length,'Contraseña inicial o restablecida')}
+    ${kpi('Solicitudes pendientes',D.usuarios.filter(u=>u.solicitud).length,'Esperan aprobación del gerente')}
+  </div>
+  <div class="tablewrap"><table><thead><tr><th>Usuario</th><th>Nombre</th><th>Área</th><th>Rol</th><th>Estado</th><th>Creada</th></tr></thead><tbody>
+  ${act.map(u=>`<tr><td class="code">${esc(u.usuario)}</td><td>${esc(u.nombre)}</td><td>${esc(u.area||'—')}</td><td>${esc(D.roles[u.rol])}</td><td>${u.activo?(u.cambiar_clave?'<span class="pill s-orden">Debe cambiar contraseña</span>':'<span class="pill s-resuelto">Activo</span>'):'<span class="pill s-anulado">Desactivado</span>'}</td><td>${fmt(u.creado)}</td></tr>`).join('')}
+  </tbody></table></div>`;
+}
+
+// ---------- Plan de acción para la empresa: sus acciones y, cuando se emite, el informe final ----------
+function vPlanAcc(v){
+  const emit=AD().dictamen.estado==='Emitido';
+  v.innerHTML=`<h2>Plan de acción de la auditoría</h2>
+  ${emit?`<div class="okbox" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px"><span>El auditor emitió el dictamen el ${fDia(AD().dictamen.emitido)}. Ya puedes ver el informe final.</span><button class="btn sm" id="verFinal" type="button">Ver informe final (PDF)</button></div>`:''}
+  <div id="paBody"></div>`;
+  aAcciones($('#paBody'));
+  const vf=$('#verFinal'); if(vf) vf.onclick=()=>{tab='infinal';render();window.scrollTo(0,0);};
 }
 
 // ---------- Mi cuenta ----------
@@ -1710,7 +1742,7 @@ function ruta(){
   if(h.startsWith('CASO=')){ const id=h.slice(5); history.replaceState(null,'',location.pathname); setTimeout(()=>abrirCaso(id),50); return false; }
   if(h==='REPORTAR' && TABS[D.yo.rol].some(t=>t[0]==='reportar')){ preEq=null; tab='reportar'; history.replaceState(null,'',location.pathname); return true; }
   const e=D.equipos.find(x=>x.id===h&&x.activo); if(!e) return false;
-  if(!['personal','asistente','gerente','auditor'].includes(D.yo.rol)) return false;
+  if(!['personal','asistente','gerente'].includes(D.yo.rol)) return false;
   preEq=e.id; tab='reportar'; return true;
 }
 window.addEventListener('hashchange',()=>{ if(ruta()) render(); });
