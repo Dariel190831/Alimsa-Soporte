@@ -1242,13 +1242,22 @@ function aRiesgos(v){
   const nv=n=>cal.filter(r=>nivelRg(r).n===n);
   const altos=nv('Crítico').length+nv('Alto').length, max=cal.slice().sort((a,b)=>nivelRg(b).s-nivelRg(a).s)[0];
   const tip=r=>{const n=nivelRg(r), h=hzDe(r.hallazgo); return `<b>${esc(r.codigo)}</b> · ${esc(r.escenario)}${h?`<br><small>${esc(r.hallazgo)} · ${esc(h.hallazgo)}</small>`:''}<br>${n?`P ${r.prob} (${ESC_P[r.prob]}) × I ${r.impacto} (${ESC_I[r.impacto]}) = <b>${n.s} · ${n.n}</b>`:`Sin calificar · prioridad ${esc((r.prioridad||'—').toLowerCase())}`}`;};
-  // 1. Mapa de calor con los códigos dentro de cada celda
-  let celdas='';
-  for(let i=5;i>=1;i--){ celdas+=`<div class="hm-ax hm-axy"><b>${i}</b><small>${ESC_I[i]}</small></div>`;
-    for(let p=1;p<=5;p++){ const rs=en(p,i), n=AU.nivel(p,i), on=fRg&&fRg.p===p&&fRg.i===i;
-      celdas+=`<button type="button" class="hm-c2 ${on?'on':''}" style="--c:var(${NIV_VAR[n.n]})" data-p="${p}" data-i="${i}" data-tip="${esc(`<b>P ${p} × I ${i} = ${n.s} · ${n.n}</b><br>${rs.length?rs.map(r=>esc(r.codigo)+' · '+esc(r.escenario)).join('<br>'):'Sin riesgos en esta celda'}`)}" aria-label="Probabilidad ${p}, impacto ${i}: ${rs.length} riesgos, nivel ${n.n}">
-        <span class="hm-s">${n.s}</span>${rs.map(r=>`<span class="hm-k">${esc(r.codigo)}</span>`).join('')}</button>`; } }
-  const ejeX=`<div></div>${[1,2,3,4,5].map(p=>`<div class="hm-ax"><b>${p}</b><small>${ESC_P[p]}</small></div>`).join('')}`;
+  // 1. Mapa de burbujas: zonas curvas por puntaje P × I y una burbuja por combinación calificada
+  const VW=560,X0=100,PW=440,Y0=14,PH=316, X=p=>X0+(p-.5)/5*PW, Y=i=>Y0+PH-(i-.5)/5*PH;
+  const zona=t=>{const pts=[];for(let k=0;k<=40;k++){const p=t/5.5+(5.5-t/5.5)*k/40;pts.push(`${X(p).toFixed(1)},${Y(t/p).toFixed(1)}`);}return pts.join(' ')+` ${X(5.5)},${Y(5.5)}`;};
+  let burb=`<rect class="bz" x="${X0}" y="${Y0}" width="${PW}" height="${PH}" style="--c:var(--rk-bajo)"/>`;
+  [[4.5,'Medio'],[9.5,'Alto'],[14.5,'Crítico']].forEach(([t,n])=>{burb+=`<polygon class="bz" points="${zona(t)}" style="--c:var(${NIV_VAR[n]})"/>`;});
+  for(let k=1;k<=5;k++){burb+=`<line class="bgl" x1="${X(k)}" x2="${X(k)}" y1="${Y0}" y2="${Y0+PH}"/><line class="bgl" x1="${X0}" x2="${X0+PW}" y1="${Y(k)}" y2="${Y(k)}"/>`;
+    burb+=`<text class="bax" x="${X(k)}" y="${Y0+PH+18}" text-anchor="middle"><tspan font-weight="700">${k}</tspan><tspan x="${X(k)}" dy="14">${ESC_P[k]}</tspan></text>`;
+    burb+=`<text class="bax" x="${X0-10}" y="${Y(k)-2}" text-anchor="end"><tspan font-weight="700">${k}</tspan><tspan x="${X0-10}" dy="13">${ESC_I[k]}</tspan></text>`;}
+  burb+=`<text class="bax bt" x="${X0+PW/2}" y="${Y0+PH+56}" text-anchor="middle">Probabilidad →</text><text class="bax bt" transform="translate(14 ${Y0+PH/2}) rotate(-90)" text-anchor="middle">Impacto →</text>`;
+  for(let i=1;i<=5;i++)for(let p=1;p<=5;p++){const rs=en(p,i); if(!rs.length){burb+=`<circle class="bdot" cx="${X(p)}" cy="${Y(i)}" r="2.5"/>`;continue;}
+    const n=AU.nivel(p,i), r=Math.min(26,13+5*Math.sqrt(rs.length-1)), on=fRg&&fRg.p===p&&fRg.i===i;
+    burb+=`<g class="bb ${on?'on':''}" tabindex="0" role="button" data-p="${p}" data-i="${i}" style="--c:var(${NIV_VAR[n.n]})" aria-label="Probabilidad ${p}, impacto ${i}: ${rs.length} riesgos, nivel ${n.n}" data-tip="${esc(`<b>P ${p} × I ${i} = ${n.s} · ${n.n}</b><br>${rs.map(x=>esc(x.codigo)+' · '+esc(x.escenario)).join('<br>')}`)}">
+      <circle cx="${X(p)}" cy="${Y(i)}" r="${r+8}" fill="transparent"/><circle class="bc" cx="${X(p)}" cy="${Y(i)}" r="${r}"/>
+      <text class="bn" x="${X(p)}" y="${Y(i)+4.5}" text-anchor="middle">${rs.length}</text>
+      <text class="bk" x="${X(p)}" y="${Y(i)+r+13}" text-anchor="middle">${esc(rs[0].codigo)}${rs.length>1?' +'+(rs.length-1):''}</text></g>`;}
+  if(!cal.length) burb+=`<text class="bax bvac" x="${X0+PW/2}" y="${Y0+PH/2}" text-anchor="middle">Aún no hay riesgos calificados</text>`;
   // 2. Perfil de riesgo: una barra 100 % por nivel + sin calificar
   const total=viv.length||1;
   const segs=[...NIVELES.map(n=>({n,c:nv(n).length,col:`var(${NIV_VAR[n]})`})),{n:'Sin calificar',c:pend.length,col:'',tx:true}].filter(s=>s.c);
@@ -1276,10 +1285,10 @@ function aRiesgos(v){
     ${kpi('Mayor puntaje',max?nivelRg(max).s:'—',max?`${esc(max.codigo)} · ${nivelRg(max).n}`:'califica para ver el mayor')}
   </div>
   <div class="grid rg-g">
-    <div class="card"><h3 class="ch">Mapa de calor <small>${cal.length} calificado${cal.length===1?'':'s'}</small></h3>
-      <div class="hm2"><div class="hm-ylab">Impacto</div><div class="hm-g2">${celdas}${ejeX}</div><div class="hm-xlab">Probabilidad</div></div>
+    <div class="card"><h3 class="ch">Mapa de burbujas <small>${cal.length} calificado${cal.length===1?'':'s'}</small></h3>
+      <svg class="bub" viewBox="0 0 ${VW} 400" role="img" aria-label="Mapa de burbujas de probabilidad por impacto">${burb}</svg>
       <div class="ley">${NIVELES.slice().reverse().map(n=>`<span><i style="background:var(${NIV_VAR[n]})"></i>${n} <small>${{Bajo:'1–4',Medio:'5–9',Alto:'10–14','Crítico':'15–25'}[n]}</small></span>`).join('')}</div>
-      ${fRg?`<p class="hint" style="margin:8px 0 0">Mostrando P ${fRg.p} × I ${fRg.i}. <button type="button" class="lnk" id="rgTodos">Ver todos</button></p>`:'<p class="hint" style="margin:8px 0 0">Toca una celda para filtrar la tabla.</p>'}</div>
+      ${fRg?`<p class="hint" style="margin:8px 0 0">Mostrando P ${fRg.p} × I ${fRg.i}. <button type="button" class="lnk" id="rgTodos">Ver todos</button></p>`:'<p class="hint" style="margin:8px 0 0">El tamaño de la burbuja es la cantidad de riesgos. Tócala para filtrar la tabla.</p>'}</div>
     <div class="stack" style="gap:16px">
       <div class="card"><h3 class="ch">Perfil de riesgo <small>${viv.length} vigentes</small></h3>${perfil}</div>
       <div class="card"><h3 class="ch">Pendientes por prioridad <small>${pend.length}</small></h3>${porPrio}</div>
@@ -1293,7 +1302,7 @@ function aRiesgos(v){
   ${tablaAud(lista.sort((a,b)=>nivelRg(b).s-nivelRg(a).s),[['Código',r=>`<span class="code">${esc(r.codigo)}</span>`],['Escenario',r=>esc(r.escenario),'wrap'],['Hallazgo',r=>hzRef(r.hallazgo),'wrap'],['P',r=>r.prob],['I',r=>r.impacto],['Nivel',r=>{const n=nivelRg(r);return pill(n.s+' · '+n.n,NIV_CLS[n.n]);}],['Tratamiento',r=>esc(r.tratamiento)],['Estado',r=>esc(r.estado)]],'Sin riesgos calificados.')}
   ${L.length-viv.length?`<p class="hint">${L.length-viv.length} riesgo(s) descartado(s) no se muestran.</p>`:''}`;
   bindAud(v); bindTips(v);
-  v.querySelectorAll('.hm-c2').forEach(b=>b.onclick=()=>{const p=+b.dataset.p,i=+b.dataset.i; fRg=fRg&&fRg.p===p&&fRg.i===i?null:{p,i}; render();});
+  v.querySelectorAll('.bb').forEach(b=>{b.onclick=()=>{const p=+b.dataset.p,i=+b.dataset.i; fRg=fRg&&fRg.p===p&&fRg.i===i?null:{p,i}; render();}; b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();b.onclick();}};});
   const t=$('#rgTodos'); if(t) t.onclick=()=>{fRg=null;render();};
   if(ed){ $('#nuevoR').onclick=()=>formAud('riesgo'); $('#genR').onclick=()=>generar('riesgos','Se creará un riesgo por cada hallazgo abierto que aún no tenga uno, con su prioridad cualitativa. Quedan sin calificar hasta que asignes probabilidad, impacto y justificación. ¿Continuar?'); }
 }

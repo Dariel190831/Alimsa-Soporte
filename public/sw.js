@@ -1,5 +1,5 @@
 // Service worker de Alimsa Soporte: permite instalar la app y recibir notificaciones
-const VERSION = 'alimsa-v12';
+const VERSION = 'alimsa-v13';
 const BASE = ['/', '/index.html', '/styles.css', '/app.js', '/qr.js', '/categorias.js', '/auditoria.js', '/manifest.webmanifest', '/icono.svg', '/icono-192.png', '/icono-512.png'];
 
 self.addEventListener('install', e => {
