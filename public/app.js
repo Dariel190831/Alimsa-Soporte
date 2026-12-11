@@ -1223,29 +1223,77 @@ function aIso(v){
 }
 
 // --- Matriz de riesgos ---
+const NIVELES=['Crítico','Alto','Medio','Bajo'];
+const NIV_VAR={'Bajo':'--rk-bajo','Medio':'--rk-medio','Alto':'--rk-alto','Crítico':'--rk-crit'};
+const ESC_P=['','Rara','Improbable','Posible','Probable','Casi segura'];
+const ESC_I=['','Insignificante','Menor','Moderado','Mayor','Catastrófico'];
+// Tooltip compartido: cualquier elemento con data-tip lo muestra al pasar el mouse o al enfocarlo
+function bindTips(v){
+  let t=$('#tipRg'); if(!t){ t=document.createElement('div'); t.id='tipRg'; t.className='tip'; t.setAttribute('role','tooltip'); t.hidden=true; document.body.appendChild(t); }
+  const ver=(el,x,y)=>{ t.innerHTML=el.dataset.tip; t.hidden=false; const r=t.getBoundingClientRect();
+    t.style.left=Math.max(8,Math.min(x+14,innerWidth-r.width-8))+'px'; t.style.top=Math.max(8,(y-r.height-12<8?y+18:y-r.height-12))+'px'; };
+  v.querySelectorAll('[data-tip]').forEach(el=>{
+    el.onmousemove=ev=>ver(el,ev.clientX,ev.clientY); el.onmouseleave=()=>{t.hidden=true;};
+    el.onfocus=()=>{const r=el.getBoundingClientRect(); ver(el,r.left+r.width/2,r.top);}; el.onblur=()=>{t.hidden=true;}; });
+}
 function aRiesgos(v){
   const L=itemsAud('riesgo'), viv=L.filter(vivo), cal=viv.filter(AU.calificado), pend=viv.filter(r=>!AU.calificado(r)), ed=esAud();
   const en=(p,i)=>cal.filter(r=>+r.prob===p&&+r.impacto===i);
+  const nv=n=>cal.filter(r=>nivelRg(r).n===n);
+  const altos=nv('Crítico').length+nv('Alto').length, max=cal.slice().sort((a,b)=>nivelRg(b).s-nivelRg(a).s)[0];
+  const tip=r=>{const n=nivelRg(r), h=hzDe(r.hallazgo); return `<b>${esc(r.codigo)}</b> · ${esc(r.escenario)}${h?`<br><small>${esc(r.hallazgo)} · ${esc(h.hallazgo)}</small>`:''}<br>${n?`P ${r.prob} (${ESC_P[r.prob]}) × I ${r.impacto} (${ESC_I[r.impacto]}) = <b>${n.s} · ${n.n}</b>`:`Sin calificar · prioridad ${esc((r.prioridad||'—').toLowerCase())}`}`;};
+  // 1. Mapa de calor con los códigos dentro de cada celda
   let celdas='';
-  for(let i=5;i>=1;i--){ celdas+=`<div class="hm-ax">${i}</div>`; for(let p=1;p<=5;p++){ const n=en(p,i).length, nv=AU.nivel(p,i), on=fRg&&fRg.p===p&&fRg.i===i;
-    celdas+=`<button type="button" class="hm-c ${NIV_CLS[nv.n]} ${on?'on':''} ${n?'':'vacia'}" data-p="${p}" data-i="${i}" aria-label="Probabilidad ${p}, impacto ${i}: ${n} riesgos, nivel ${nv.n}" title="P ${p} × I ${i} = ${nv.s} (${nv.n}) · ${n} riesgo${n===1?'':'s'}">${n||''}</button>`; } }
+  for(let i=5;i>=1;i--){ celdas+=`<div class="hm-ax hm-axy"><b>${i}</b><small>${ESC_I[i]}</small></div>`;
+    for(let p=1;p<=5;p++){ const rs=en(p,i), n=AU.nivel(p,i), on=fRg&&fRg.p===p&&fRg.i===i;
+      celdas+=`<button type="button" class="hm-c2 ${on?'on':''}" style="--c:var(${NIV_VAR[n.n]})" data-p="${p}" data-i="${i}" data-tip="${esc(`<b>P ${p} × I ${i} = ${n.s} · ${n.n}</b><br>${rs.length?rs.map(r=>esc(r.codigo)+' · '+esc(r.escenario)).join('<br>'):'Sin riesgos en esta celda'}`)}" aria-label="Probabilidad ${p}, impacto ${i}: ${rs.length} riesgos, nivel ${n.n}">
+        <span class="hm-s">${n.s}</span>${rs.map(r=>`<span class="hm-k">${esc(r.codigo)}</span>`).join('')}</button>`; } }
+  const ejeX=`<div></div>${[1,2,3,4,5].map(p=>`<div class="hm-ax"><b>${p}</b><small>${ESC_P[p]}</small></div>`).join('')}`;
+  // 2. Perfil de riesgo: una barra 100 % por nivel + sin calificar
+  const total=viv.length||1;
+  const segs=[...NIVELES.map(n=>({n,c:nv(n).length,col:`var(${NIV_VAR[n]})`})),{n:'Sin calificar',c:pend.length,col:'',tx:true}].filter(s=>s.c);
+  const perfil=viv.length?`<div class="stk100" role="img" aria-label="${segs.map(s=>`${s.n}: ${s.c}`).join(', ')}">${segs.map(s=>`<div class="sg ${s.tx?'tx':''}" style="flex:${s.c};${s.col?`background:${s.col}`:''}" data-tip="<b>${esc(s.n)}</b>: ${s.c} de ${viv.length} (${Math.round(s.c/viv.length*100)} %)" tabindex="0"></div>`).join('')}</div>
+    <div class="ley">${segs.map(s=>`<span><i class="${s.tx?'tx':''}" style="${s.col?`background:${s.col}`:''}"></i>${esc(s.n)} <b>${s.c}</b></span>`).join('')}</div>`:'<p class="hint">Sin riesgos registrados.</p>';
+  // 3. Pendientes por prioridad cualitativa
+  const pr=['Alta','Media','Baja'].map(p=>({p,c:pend.filter(r=>r.prioridad===p).length})), pmax=Math.max(1,...pr.map(x=>x.c));
+  const porPrio=pend.length?pr.map(x=>`<div class="hb" data-tip="<b>Prioridad ${x.p.toLowerCase()}</b>: ${x.c} riesgo${x.c===1?'':'s'} sin calificar" tabindex="0"><span class="hb-l">${x.p}</span><span class="hb-t"><span class="hb-f" style="width:${x.c/pmax*100}%"></span></span><span class="hb-v">${x.c}</span></div>`).join(''):'<p class="hint">Todos los riesgos están calificados.</p>';
+  // 4. Ranking por puntaje P × I (escala 0 a 25, con los cortes de nivel)
+  const rk=cal.slice().sort((a,b)=>nivelRg(b).s-nivelRg(a).s);
+  const ranking=rk.length?`<div class="rk">${rk.map(r=>{const n=nivelRg(r);return `<div class="rk-f" data-ac="${r.id}" data-tip="${esc(tip(r))}" tabindex="0"><span class="rk-l"><span class="code">${esc(r.codigo)}</span> ${esc(r.escenario)}</span><span class="rk-t"><span class="rk-b" style="width:${n.s/25*100}%;background:var(${NIV_VAR[n.n]})"></span></span><span class="rk-v">${n.s} · ${n.n}</span></div>`;}).join('')}
+    <div class="rk-f rk-ax"><span></span><span class="rk-t">${[0,5,10,15,20,25].map(x=>`<i style="left:${x/25*100}%">${x}</i>`).join('')}</span><span></span></div></div>`
+    :`<p class="hint">El ranking aparece cuando califiques probabilidad × impacto y su justificación. Hay ${pend.length} riesgo${pend.length===1?'':'s'} esperando calificación.</p>`;
+  // 5. Riesgos por objetivo COBIT del hallazgo de origen
+  const dom={}; viv.forEach(r=>{const h=hzDe(r.hallazgo); const cs=h?AU.cobitLista(h.gob).map(x=>x.codigo.split('.')[0]):[]; new Set(cs.length?cs:['Sin COBIT']).forEach(c=>{dom[c]=(dom[c]||0)+1;});});
+  const dl=Object.entries(dom).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])), dmax=Math.max(1,...dl.map(x=>x[1]));
+  const porCobit=dl.length?dl.map(([c,k])=>{const d=AU.cobitDesc(c);return `<div class="hb hb-w" data-tip="<b>${esc(c)}</b>${d?' · '+esc(d):''}<br>${k} riesgo${k===1?'':'s'}" tabindex="0"><span class="hb-l"><span class="code">${esc(c)}</span>${d?`<small>${esc(d)}</small>`:''}</span><span class="hb-t"><span class="hb-f" style="width:${k/dmax*100}%"></span></span><span class="hb-v">${k}</span></div>`;}).join(''):'<p class="hint">Sin datos.</p>';
   const lista=fRg?en(fRg.p,fRg.i):cal;
-  v.innerHTML=`<p class="sub">Cada riesgo se califica con <b>probabilidad × impacto</b> (1 a 5) y una justificación. Solo los riesgos calificados entran al mapa de calor; los demás quedan en «Pendientes de calificación» con su prioridad cualitativa.</p>
+  v.innerHTML=`<p class="sub">Cada riesgo se califica con <b>probabilidad × impacto</b> (1 a 5) y una justificación. Los calificados entran al mapa de calor y al ranking; los demás quedan pendientes con su prioridad cualitativa.</p>
   <div class="toolbar">${ed?`<button class="btn sm" id="nuevoR" type="button">Nuevo riesgo</button><button class="btn sm ghost" id="genR" type="button">Generar desde hallazgos abiertos</button>`:''}<span class="sp"></span><a class="btn sm ghost" href="/api/exportar/riesgos">Exportar a Excel</a></div>
-  <div class="grid two">
-    <div class="card"><h3 style="margin:0 0 10px;font-size:16px">Mapa de calor (${cal.length} calificados)</h3>
-      <div class="hm"><div class="hm-ylab">Impacto</div><div class="hm-grid">${celdas}<div></div>${[1,2,3,4,5].map(p=>`<div class="hm-ax">${p}</div>`).join('')}</div><div class="hm-xlab">Probabilidad</div></div>
-      <div class="hm-ley">${['Bajo','Medio','Alto','Crítico'].map(n=>`<span><i class="${NIV_CLS[n]}"></i>${n}</span>`).join('')}</div>
-      ${fRg?`<p class="hint" style="margin:8px 0 0">Mostrando P ${fRg.p} × I ${fRg.i}. <button type="button" class="lnk" id="rgTodos">Ver todos</button></p>`:'<p class="hint" style="margin:8px 0 0">Toca una celda para filtrar la tabla.</p>'}</div>
-    <div class="card"><h3 style="margin:0 0 10px;font-size:16px">Pendientes de calificación (${pend.length})</h3>
-      ${pend.length?pend.map(r=>`<div class="pend" data-ac="${r.id}" tabindex="0"><span class="code">${esc(r.codigo)}</span><span>${esc(r.escenario)}${r.hallazgo?` <span class="code">· ${esc(hzTxt(r.hallazgo))}</span>`:''}</span><span>${prioPill(r.prioridad)} <span class="pill s-cerrado">Sin calificar</span></span></div>`).join(''):'<p class="hint">Todos los riesgos están calificados.</p>'}
-    </div>
+  <div class="grid kpis" style="margin-bottom:16px">
+    ${kpi('Riesgos abiertos',viv.filter(r=>r.estado==='Abierto').length,`${viv.length} vigentes en total`)}
+    <div class="card kpi"><div class="lab">Calificados</div><div class="val">${cal.length} <small style="font-size:15px;color:var(--muted)">de ${viv.length}</small></div><div class="progress" style="margin-top:8px"><div style="width:${viv.length?cal.length/viv.length*100:0}%"></div></div></div>
+    ${kpi('Alto o crítico',altos,cal.length?`${Math.round(altos/cal.length*100)} % de los calificados`:'sin calificar aún')}
+    ${kpi('Mayor puntaje',max?nivelRg(max).s:'—',max?`${esc(max.codigo)} · ${nivelRg(max).n}`:'califica para ver el mayor')}
   </div>
+  <div class="grid rg-g">
+    <div class="card"><h3 class="ch">Mapa de calor <small>${cal.length} calificado${cal.length===1?'':'s'}</small></h3>
+      <div class="hm2"><div class="hm-ylab">Impacto</div><div class="hm-g2">${celdas}${ejeX}</div><div class="hm-xlab">Probabilidad</div></div>
+      <div class="ley">${NIVELES.slice().reverse().map(n=>`<span><i style="background:var(${NIV_VAR[n]})"></i>${n} <small>${{Bajo:'1–4',Medio:'5–9',Alto:'10–14','Crítico':'15–25'}[n]}</small></span>`).join('')}</div>
+      ${fRg?`<p class="hint" style="margin:8px 0 0">Mostrando P ${fRg.p} × I ${fRg.i}. <button type="button" class="lnk" id="rgTodos">Ver todos</button></p>`:'<p class="hint" style="margin:8px 0 0">Toca una celda para filtrar la tabla.</p>'}</div>
+    <div class="stack" style="gap:16px">
+      <div class="card"><h3 class="ch">Perfil de riesgo <small>${viv.length} vigentes</small></h3>${perfil}</div>
+      <div class="card"><h3 class="ch">Pendientes por prioridad <small>${pend.length}</small></h3>${porPrio}</div>
+    </div>
+    <div class="card"><h3 class="ch">Ranking por puntaje <small>P × I, de 0 a 25</small></h3>${ranking}</div>
+    <div class="card"><h3 class="ch">Riesgos por objetivo COBIT <small>según el hallazgo de origen</small></h3>${porCobit}</div>
+  </div>
+  ${pend.length?`<h3 class="audh">Pendientes de calificación (${pend.length})</h3>
+  <div class="card">${pend.map(r=>`<div class="pend" data-ac="${r.id}" tabindex="0"><span class="code">${esc(r.codigo)}</span><span>${esc(r.escenario)}${r.hallazgo?` <span class="code">· ${esc(hzTxt(r.hallazgo))}</span>`:''}</span><span>${prioPill(r.prioridad)} <span class="pill s-cerrado">Sin calificar</span></span></div>`).join('')}</div>`:''}
   <h3 class="audh">Riesgos calificados</h3>
   ${tablaAud(lista.sort((a,b)=>nivelRg(b).s-nivelRg(a).s),[['Código',r=>`<span class="code">${esc(r.codigo)}</span>`],['Escenario',r=>esc(r.escenario),'wrap'],['Hallazgo',r=>hzRef(r.hallazgo),'wrap'],['P',r=>r.prob],['I',r=>r.impacto],['Nivel',r=>{const n=nivelRg(r);return pill(n.s+' · '+n.n,NIV_CLS[n.n]);}],['Tratamiento',r=>esc(r.tratamiento)],['Estado',r=>esc(r.estado)]],'Sin riesgos calificados.')}
   ${L.length-viv.length?`<p class="hint">${L.length-viv.length} riesgo(s) descartado(s) no se muestran.</p>`:''}`;
-  bindAud(v);
-  v.querySelectorAll('.hm-c').forEach(b=>b.onclick=()=>{const p=+b.dataset.p,i=+b.dataset.i; fRg=fRg&&fRg.p===p&&fRg.i===i?null:{p,i}; render();});
+  bindAud(v); bindTips(v);
+  v.querySelectorAll('.hm-c2').forEach(b=>b.onclick=()=>{const p=+b.dataset.p,i=+b.dataset.i; fRg=fRg&&fRg.p===p&&fRg.i===i?null:{p,i}; render();});
   const t=$('#rgTodos'); if(t) t.onclick=()=>{fRg=null;render();};
   if(ed){ $('#nuevoR').onclick=()=>formAud('riesgo'); $('#genR').onclick=()=>generar('riesgos','Se creará un riesgo por cada hallazgo abierto que aún no tenga uno, con su prioridad cualitativa. Quedan sin calificar hasta que asignes probabilidad, impacto y justificación. ¿Continuar?'); }
 }
