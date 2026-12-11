@@ -1385,7 +1385,7 @@ function vInfFinal(v){
   ${nEjemplo()?'<p class="err noprint" style="margin:0 0 12px">Este informe contiene datos de ejemplo: lleva la marca «EJEMPLO» y no debe entregarse como informe real.</p>':emit?'':'<p class="err noprint" style="margin:0 0 12px">El dictamen aún está en borrador: el informe lleva la marca «BORRADOR» hasta que el auditor lo emita.</p>'}
   <article class="informe infinal">
     ${nEjemplo()?'<div class="marca">EJEMPLO</div>':emit?'':'<div class="marca">BORRADOR</div>'}
-    <h1>Informe final de auditoría informática</h1>
+    <h1>Auditoría Alimsa</h1>
     <p class="hint">${esc(p.entidad||'Alimsa')} · ${emit?`Dictamen emitido el ${fDia(d.emitido)}`:'Documento en borrador'} · Generado el ${fmt(new Date().toISOString())} por el sistema Alimsa Soporte</p>
     <h2>1. Planificación y alcance</h2>
     <dl class="meta">${AU.DOCS.plan.filter(x=>!['desde','hasta'].includes(x.k)&&p[x.k]).map(x=>`<dt>${esc(x.l)}</dt><dd class="pl">${esc(p[x.k])}</dd>`).join('')}
@@ -1425,7 +1425,9 @@ function vInfFinal(v){
     ${firmas()}
   </article>`;
   $('#volver').onclick=()=>{tab='auditoria';render();};
-  $('#imprimir').onclick=()=>window.print();
+  // El PDF se guarda con el título de la pestaña: «Auditoría Alimsa».
+  $('#imprimir').onclick=()=>{ const t=document.title; document.title='Auditoría Alimsa';
+    addEventListener('afterprint',()=>{document.title=t;},{once:true}); window.print(); };
 }
 
 // ---------- Auditoría ----------
